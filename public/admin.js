@@ -1,4 +1,5 @@
-// Make My Meal — admin panel (routes under #/admin)
+// Make My Meal — admin panel. Live site: /admin, /admin/users, /admin/user/<email>, /admin/activity, /admin/settings
+// (single-file test build uses #admin, #admin/users … instead). Nothing on the public site links here.
 // Every value that came from users is escaped with esc() before it touches innerHTML.
 const { api, app, $, esc, toast, label, adminSession, DIETS, GOALS, CONDITIONS, ALLERGIES, CUISINES } = window.MMM;
 
@@ -10,6 +11,22 @@ const EVENTS = {
   admin_login_blocked: ["⛔", "Admin login blocked"], admin_setup: ["🛡️", "Admin account created"],
   admin_setup_failed: ["🚨", "Admin setup failed"], admin_password_changed: ["🔑", "Admin password changed"],
 };
+const DEMO = !!window.MMM_LOCAL_API;
+const href = (sub = "") => (DEMO ? `#admin${sub ? "/" + sub : ""}` : `/admin${sub ? "/" + sub : ""}`);
+const currentSub = () => (DEMO ? location.hash.replace(/^#admin\/?/, "") : location.pathname.replace(/^\/admin\/?/, "")).replace(/\/$/, "");
+function go(sub = "") {
+  if (DEMO) { if (location.hash === href(sub)) renderAdmin(); else location.hash = href(sub); return; }
+  history.pushState(null, "", href(sub)); renderAdmin();
+}
+if (!DEMO) {
+  // in-panel links navigate without reloading; back/forward buttons work
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[data-nav]");
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); history.pushState(null, "", a.getAttribute("href")); renderAdmin();
+  });
+  window.addEventListener("popstate", () => { if (location.pathname.startsWith("/admin")) renderAdmin(); });
+}
 const evLabel = (t) => (EVENTS[t] || ["•", t])[1];
 const evIcon = (t) => (EVENTS[t] || ["•"])[0];
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—");
@@ -30,20 +47,20 @@ const goalName = (v) => label(GOALS, v);
 const adminApi = async (path, opts = {}) => {
   try { return await api(`/admin${path}`, { ...opts, admin: true }); }
   catch (e) {
-    if (e.status === 401 && adminSession.token) { adminSession.token = null; toast("Session expired — please log in again."); location.hash = "#/admin"; }
+    if (e.status === 401 && adminSession.token) { adminSession.token = null; toast("Session expired — please log in again."); go(); }
     throw e;
   }
 };
 
 function adminNav(active) {
   $("#nav").innerHTML = adminSession.token
-    ? `<a class="btn-text ${active === "overview" ? "on" : ""}" href="#/admin">Overview</a>
-       <a class="btn-text ${active === "users" ? "on" : ""}" href="#/admin/users">Users</a>
-       <a class="btn-text ${active === "activity" ? "on" : ""}" href="#/admin/activity">Activity</a>
-       <a class="btn-text ${active === "settings" ? "on" : ""}" href="#/admin/settings">Settings</a>
+    ? `<a class="btn-text ${active === "overview" ? "on" : ""}" href="${href()}" data-nav>Overview</a>
+       <a class="btn-text ${active === "users" ? "on" : ""}" href="${href("users")}" data-nav>Users</a>
+       <a class="btn-text ${active === "activity" ? "on" : ""}" href="${href("activity")}" data-nav>Activity</a>
+       <a class="btn-text ${active === "settings" ? "on" : ""}" href="${href("settings")}" data-nav>Settings</a>
        <button class="btn btn-ghost btn-sm" id="adminOut">Log out</button>`
-    : `<a class="btn-text" href="#/">← Back to site</a>`;
-  $("#adminOut")?.addEventListener("click", () => { adminSession.token = null; location.hash = "#/admin"; toast("Admin logged out."); });
+    : `<a class="btn-text" href="${DEMO ? "#/" : "/"}">← Back to site</a>`;
+  $("#adminOut")?.addEventListener("click", () => { adminSession.token = null; toast("Admin logged out."); go(); });
 }
 
 const shell = (title, sub, inner) => `<div class="dash admin"><div class="wrap">
@@ -79,7 +96,7 @@ async function pageGate() {
     wireForm($("#f"), async (d) => {
       if (d.password !== d.confirm) throw new Error("Passwords don't match.");
       const r = await adminApi("/setup", { method: "POST", body: { setupKey: d.setupKey, password: d.password } });
-      adminSession.token = r.token; toast("Admin account created 🛡️"); renderAdmin("/admin");
+      adminSession.token = r.token; toast("Admin account created 🛡️"); go();
     });
     return;
   }
@@ -90,7 +107,7 @@ async function pageGate() {
       <button class="btn btn-primary" style="width:100%" type="submit">Log in</button></form>`;
   wireForm($("#f"), async (d) => {
     const r = await adminApi("/login", { method: "POST", body: { username: d.username, password: d.password } });
-    adminSession.token = r.token; renderAdmin(location.hash.replace(/^#/, ""));
+    adminSession.token = r.token; renderAdmin();
   });
   $("#password").focus();
 }
@@ -118,7 +135,7 @@ async function pageOverview() {
       <div class="stat"><div class="k">Completed details</div><div class="v">${pct(T.detailsCompleted)}<small>%</small></div><div class="s">${T.detailsCompleted} of ${n} users</div></div>
       <div class="stat"><div class="k">Average BMI</div><div class="v">${T.avgBmi ?? "—"}</div><div class="s">🤰 ${T.pregnant} pregnant · 🤱 ${T.breastfeeding} breastfeeding</div></div>
     </div>
-    ${T.failedLogins7 >= 10 ? `<div class="note">🚨 ${T.failedLogins7} failed logins in the last 7 days — <a href="#/admin/activity">check activity</a>.</div>` : ""}
+    ${T.failedLogins7 >= 10 ? `<div class="note">🚨 ${T.failedLogins7} failed logins in the last 7 days — <a href="${href("activity")}" data-nav>check activity</a>.</div>` : ""}
     <div class="chart-wrap"><h3>New sign-ups · last 30 days</h3>
       <div class="vbars" role="img" aria-label="Sign-ups per day for the last 30 days">${s.signups.map((d) => `
         <div class="vbar" title="${esc(fmtDate(d.date))}: ${d.count}"><i style="height:${(d.count / maxDay) * 100}%"></i>${d.count ? `<b>${d.count}</b>` : ""}</div>`).join("")}</div>
@@ -131,14 +148,14 @@ async function pageOverview() {
       <div class="chart-wrap"><h3>Health conditions</h3>${bars(s.byConditions, s.labels.conditions, n)}</div>
       <div class="chart-wrap"><h3>Cuisine</h3>${bars(s.byCuisine, s.labels.cuisine, n)}</div>
     </div>
-    <div class="chart-wrap"><div class="row-head"><h3>Latest activity</h3><a href="#/admin/activity">See all →</a></div>${eventList(act.events)}</div>`);
+    <div class="chart-wrap"><div class="row-head"><h3>Latest activity</h3><a href="${href("activity")}" data-nav>See all →</a></div>${eventList(act.events)}</div>`);
 }
 
 function eventList(events, showUser = true) {
   if (!events.length) return `<p class="hint">No activity yet.</p>`;
   return `<ul class="timeline">${events.map((e) => `<li class="${/fail|block|lock/.test(e.type) ? "bad" : ""}">
     <span class="ti">${evIcon(e.type)}</span>
-    <div><b>${esc(evLabel(e.type))}</b>${showUser && e.email ? ` · <a href="#/admin/user/${encodeURIComponent(e.email)}">${esc(e.email)}</a>` : ""}${e.note ? ` <span class="hint">(${esc(e.note)})</span>` : ""}${e.fields ? ` <span class="hint">— ${esc(e.fields)}</span>` : ""}
+    <div><b>${esc(evLabel(e.type))}</b>${showUser && e.email ? ` · <a href="${href("user/" + encodeURIComponent(e.email))}" data-nav>${esc(e.email)}</a>` : ""}${e.note ? ` <span class="hint">(${esc(e.note)})</span>` : ""}${e.fields ? ` <span class="hint">— ${esc(e.fields)}</span>` : ""}
     <small>${esc(fmt(e.at))} · ${esc(device(e.ua))}${e.ip ? ` · IP ${esc(e.ip)}` : ""}</small></div></li>`).join("")}</ul>`;
 }
 
@@ -166,7 +183,7 @@ async function pageUsers() {
     <p class="hint" id="count"></p>
     <div class="chart-wrap table-wrap"><table class="stack"><thead><tr><th>User</th><th>Profile</th><th>BMI</th><th>Plan</th><th>Joined</th><th>Last login</th></tr></thead><tbody id="tbody"></tbody></table></div>`);
   let t; $("#q").addEventListener("input", (e) => { clearTimeout(t); t = setTimeout(() => draw(e.target.value.trim()), 250); });
-  const open = (tr) => tr?.dataset.email && (location.hash = `#/admin/user/${encodeURIComponent(tr.dataset.email)}`);
+  const open = (tr) => tr?.dataset.email && go("user/" + encodeURIComponent(tr.dataset.email));
   $("#tbody").addEventListener("click", (e) => open(e.target.closest("tr")));
   $("#tbody").addEventListener("keydown", (e) => { if (e.key === "Enter") open(e.target.closest("tr")); });
   $("#csv").addEventListener("click", exportCsv);
@@ -192,13 +209,13 @@ async function pageUser(email) {
   app.innerHTML = shell("User", "Loading…", "");
   let r;
   try { r = await adminApi(`/users/${encodeURIComponent(email)}`); }
-  catch (e) { app.innerHTML = shell("User not found", esc(e.message), `<a class="btn btn-ghost" href="#/admin/users">← All users</a>`); return; }
+  catch (e) { app.innerHTML = shell("User not found", esc(e.message), `<a class="btn btn-ghost" href="${href("users")}" data-nav>← All users</a>`); return; }
   const u = r.user; const T = u.plan?.targets || {};
   const list = (arr, names) => (arr?.length ? arr.map((x) => esc(label(names, x))).join(", ") : "None");
   const preg = u.pregnancy === "pregnant" ? `Pregnant (trimester ${esc(u.trimester || 1)})` : u.pregnancy === "breastfeeding" ? "Breastfeeding" : "No";
   const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
   app.innerHTML = shell(esc(u.name), `${esc(u.email)} · joined ${esc(fmtDate(u.createdAt))}`, `
-    <p><a href="#/admin/users">← All users</a></p>
+    <p><a href="${href("users")}" data-nav>← All users</a></p>
     <div class="grid2">
       <div class="chart-wrap"><h3>Body & goal</h3>${kv([
         ["Gender", u.gender === "female" ? "Female" : "Male"], ["Age", `${esc(u.age)} yrs`], ["Height", `${esc(u.height)} cm`], ["Weight", `${esc(u.weight)} kg`],
@@ -270,19 +287,21 @@ async function pageSettings() {
 }
 
 // ---------- router ----------
-async function renderAdmin(path) {
+async function renderAdmin() {
+  const sub = currentSub();
+  document.title = "Admin · Make My Meal";
   try {
     if (!adminSession.token) return await pageGate();
-    if (path === "/admin" || path === "/admin/") return await pageOverview();
-    if (path === "/admin/users") return await pageUsers();
-    if (path === "/admin/activity") return await pageActivity();
-    if (path === "/admin/settings") return await pageSettings();
-    const m = path.match(/^\/admin\/user\/(.+)$/);
+    if (sub === "") return await pageOverview();
+    if (sub === "users") return await pageUsers();
+    if (sub === "activity") return await pageActivity();
+    if (sub === "settings") return await pageSettings();
+    const m = sub.match(/^user\/(.+)$/);
     if (m) { let e; try { e = decodeURIComponent(m[1]); } catch { e = ""; } return await pageUser(e); }
-    location.hash = "#/admin";
+    go();
   } catch (e) {
     if (e.status === 401) return pageGate();
-    app.innerHTML = shell("Something went wrong", esc(e.message), `<a class="btn btn-ghost" href="#/admin">Back to overview</a>`);
+    app.innerHTML = shell("Something went wrong", esc(e.message), `<a class="btn btn-ghost" href="${href()}" data-nav>Back to overview</a>`);
   }
 }
 window.MMM_ADMIN = renderAdmin;

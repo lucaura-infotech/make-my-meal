@@ -1,6 +1,6 @@
 // Local development server: serves /public and the /api routes.
 // Storage: MongoDB when MONGODB_URI is set (run `npm install` first), otherwise data/*.json files.
-// Run: npm start      Admin panel: http://localhost:8888/#/admin
+// Run: npm start      Admin panel: http://localhost:8888/admin
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -78,6 +78,7 @@ http.createServer(async (req, res) => {
   }
   let file = path.join(PUBLIC, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname));
   if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC, "index.html");
-  res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream", ...SECURITY });
+  const extra = /^\/admin(\/|$)/.test(url.pathname) ? { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store" } : {};
+  res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || (file.endsWith(".txt") ? "text/plain" : "application/octet-stream"), ...SECURITY, ...extra });
   fs.createReadStream(file).pipe(res);
-}).listen(PORT, () => console.log(`Make My Meal running → http://localhost:${PORT}  (admin: /#/admin)`));
+}).listen(PORT, () => console.log(`Make My Meal running → http://localhost:${PORT}  (admin: /admin)`));

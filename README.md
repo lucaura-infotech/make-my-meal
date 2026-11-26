@@ -12,7 +12,7 @@ Register with your basics (gender, age, height, weight, goal, activity, diet typ
 - Secure accounts: scrypt password hashing, signed tokens
 
 ## Admin panel
-Open `/#/admin`. Username: `administrator`.
+Open `/admin` (e.g. `makemymeal.netlify.app/admin`) — it isn't linked anywhere on the public site and is hidden from search engines. Username: `administrator`.
 - **First visit:** enter the `ADMIN_SETUP_KEY` (from the server environment) and choose a strong password (10+ chars, letters, numbers, a symbol).
 - **Overview:** total/new/active users, sign-ups chart, diet/goal/BMI/gender/condition/cuisine breakdowns, latest activity
 - **Users:** search, full profile, health details, current plan, 7-day meals, login history, CSV export

@@ -401,9 +401,12 @@ function pageDashboard() {
 const routes = { "/": pageHome, "/register": pageRegister, "/login": pageLogin, "/details": pageDetails, "/dashboard": pageDashboard, "/profile": pageProfile };
 async function route() {
   const path = location.hash.replace(/^#/, "") || "/";
-  document.body.classList.toggle("is-admin", path.startsWith("/admin"));
-  if (path.startsWith("/admin") && window.MMM_ADMIN) { // admin panel (admin.js)
-    await window.MMM_ADMIN(path);
+  // admin lives at /admin on the real site (#admin inside the single-file test build); nothing links to it
+  const isAdmin = window.MMM_LOCAL_API ? /^#admin\b/.test(location.hash) : /^\/admin(\/|$)/.test(location.pathname);
+  document.body.classList.toggle("is-admin", isAdmin);
+  if (isAdmin) {
+    if (!window.MMM_ADMIN) return;
+    await window.MMM_ADMIN();
     window.scrollTo(0, 0);
     return app.focus({ preventScroll: true });
   }
