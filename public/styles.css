@@ -336,3 +336,18 @@ input[type=date]:focus, input[type=time]:focus { outline: none; border-color: va
   .checkin-card, #remind { display: none !important; }
   .grocery { columns: 3; }
 }
+
+/* language switcher */
+select.lang-sw { width: auto; margin-left: auto; margin-right: 6px; padding: 7px 26px 7px 10px; border-radius: 999px; border: 1px solid var(--line); background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%235f6f66' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") no-repeat right 10px center; appearance: none; -webkit-appearance: none; font: 600 .85rem var(--body); color: var(--ink); min-height: 36px; cursor: pointer; }
+.is-admin .lang-sw { display: none; }
+@media (max-width: 520px) {
+  .topbar { padding: 10px 12px; gap: 6px; }
+  .brand { font-size: .9rem; gap: 6px; }
+  .brand-mark svg { width: 26px; height: 26px; }
+  select.lang-sw { margin-right: 0; padding: 6px 20px 6px 7px; background-position: right 6px center; font-size: .78rem; }
+  .nav { gap: 0; }
+  .nav a, .nav button { white-space: nowrap; }
+  .nav .btn-sm { padding: 8px 11px; font-size: .85rem; }
+  .nav .btn-text { padding: 8px 6px; font-size: .85rem; }
+}
+@media (max-width: 374px) { .brand > span:last-child { display: none; } }

@@ -1,12 +1,12 @@
 {
   "name": "make-my-meal",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Make My Meal - personalised diet charts by Lucaura Infotech",
   "type": "module",
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node scripts/test-api.mjs && node scripts/test-security.mjs",
+    "test": "node scripts/test-api.mjs && node scripts/test-security.mjs && node scripts/test-features.mjs",
     "build:demo": "node scripts/build-demo.mjs"
   },
   "dependencies": {

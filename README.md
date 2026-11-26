@@ -11,6 +11,12 @@ Register with your basics (gender, age, height, weight, goal, activity, diet typ
 - 7-day chart with portions & macros, "new meal ideas" shuffle, print / save as PDF
 - Secure accounts: scrypt password hashing, signed tokens
 
+## v1.2 additions
+- **Step 3 questions:** target weight & date (safe pace + finish date), workout time & type (pre/post-workout meals), wake/sleep time & night shift (meal times follow your day), foods you dislike, budget, where you eat, tea/coffee (calories counted), fasting (Navratri, Ekadashi, Jain, Ramzan, 16:8), more conditions (acidity, fatty liver, uric acid, anaemia, kidney, menopause), medicines, water, sleep, smoking, alcohol
+- **Dashboard:** swap any meal, recipe for every meal, weekly weigh-in with progress chart, grocery list (tick off, WhatsApp share), daily check-in with water tracker and streak, fasting-day menu, tiffin / hostel / eating-out guide, WhatsApp share of a day's plan, reminder preferences (sending to be connected)
+- **Languages:** English, Hindi, Gujarati (dish names, recipes and coach tips stay in English)
+- `npm test` also runs `scripts/test-features.mjs`
+
 ## Admin panel
 Open `/admin` (e.g. `makemymeal.netlify.app/admin`) — it isn't linked anywhere on the public site and is hidden from search engines. Username: `administrator`.
 - **First visit:** enter the `ADMIN_SETUP_KEY` (from the server environment) and choose a strong password (10+ chars, letters, numbers, a symbol).

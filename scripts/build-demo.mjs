@@ -2,7 +2,7 @@
 // using localStorage — handy for quick testing / sharing without a server.
 import fs from "node:fs";
 const rd = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8");
-const strip = (s) => s.replace(/^import .*$/gm, "").replace(/^export /gm, "");
+const strip = (s) => s.replace(/^import [\s\S]*?from\s+["'][^"']+["'];?[ \t]*$/gm, "").replace(/^export \{[^}]*\};?[ \t]*$/gm, "").replace(/^export /gm, "");
 const backend = [rd("lib/foods.js"), rd("lib/diet.js"), rd("lib/api.js")].map(strip).join("\n");
 const shim = `
 const _get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -25,6 +25,7 @@ let html = rd("public/index.html")
   .replace('<link rel="icon" href="/favicon.svg" type="image/svg+xml" />', `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(rd("public/favicon.svg"))}" />`)
   .replace('<script type="module" src="/app.js"></script>', `<script type="module">\n{ // in-browser backend\n${backend}\n${shim}\n}\n${rd("public/app.js")}\n{ // admin panel\n${rd("public/admin.js")}\n}\n</script>`)
   .replace('<script type="module" src="/admin.js"></script>', "")
+  .replace('<script src="/i18n.js" defer></script>', `<script>\n${rd("public/i18n.js")}\n</script>`)
   .replace('<a href="/#/" class="brand"', '<a href="#/" class="brand"')
   .replace('<main id="app"', '<div style="background:#ffc94a;text-align:center;font-size:.85rem;padding:6px 12px;font-weight:600">Test build — accounts are saved only in this browser</div>\n  <main id="app"');
 fs.mkdirSync(new URL("../dist-demo/", import.meta.url), { recursive: true });
