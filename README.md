@@ -14,18 +14,20 @@ Register with your basics (gender, age, height, weight, goal, activity, diet typ
 ## Stack
 - Frontend: vanilla HTML/CSS/JS (`public/`)
 - Backend: Node — shared logic in `lib/`, served by `server.js` locally and by a Netlify Function (`netlify/functions/api.mjs`) in production
-- Storage: Netlify Blobs (production), `data/users.json` (local)
+- Database: MongoDB (`users` collection, one document per user, `_id` = email). Falls back to `data/users.json` locally when `MONGODB_URI` isn't set.
 
 ## Run locally
 ```bash
-npm start            # http://localhost:8888 — no install needed
+npm install
+MONGODB_URI="mongodb+srv://..." npm start   # http://localhost:8888 with MongoDB
+npm start                                   # or without MongoDB (uses data/users.json)
 npm test             # end-to-end API tests (server must be running)
 npm run build:demo   # single-file test build in dist-demo/
 ```
 
 ## Deploy to Netlify
 1. Connect this repo in Netlify (build settings come from `netlify.toml`).
-2. Add an environment variable `APP_SECRET` (any long random string).
+2. Add environment variables: `MONGODB_URI` (Atlas connection string), `APP_SECRET` (any long random string), optional `MONGODB_DB`.
 3. Deploy.
 
 > General nutrition guidance only — not medical advice.

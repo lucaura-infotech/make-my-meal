@@ -1,20 +1,20 @@
-// Netlify Function: the backend in production. Users are stored in Netlify Blobs.
-// Set APP_SECRET in Netlify → Site configuration → Environment variables.
-import { getStore } from "@netlify/blobs";
+// Netlify Function: the backend in production. Users are stored in MongoDB.
+// Netlify → Site configuration → Environment variables:
+//   MONGODB_URI  = your MongoDB Atlas connection string
+//   APP_SECRET   = any long random string (signs login tokens)
+//   MONGODB_DB   = optional database name (default "makemymeal")
 import { handle } from "../../lib/api.js";
 import { makeAuth } from "../../lib/node-auth.js";
+import { mongoStore } from "../../lib/store-mongo.js";
 
 export default async (req) => {
-  const blobs = getStore({ name: "mmm-users", consistency: "strong" });
-  const store = {
-    get: async (k) => (await blobs.get(encodeURIComponent(k), { type: "json" })) || null,
-    set: async (k, v) => blobs.setJSON(encodeURIComponent(k), v),
-  };
-  const deps = { store, ...makeAuth(process.env.APP_SECRET || "please-set-APP_SECRET") };
+  if (!process.env.MONGODB_URI || !process.env.APP_SECRET) {
+    return Response.json({ error: "Server is not configured yet (MONGODB_URI / APP_SECRET missing)." }, { status: 500 });
+  }
+  const deps = { store: mongoStore(process.env.MONGODB_URI, process.env.MONGODB_DB), ...makeAuth(process.env.APP_SECRET) };
   let body = {};
   if (req.method !== "GET") { try { body = await req.json(); } catch { /* empty */ } }
-  const headers = Object.fromEntries(req.headers);
-  const out = await handle(req.method, new URL(req.url).pathname, body, headers, deps);
+  const out = await handle(req.method, new URL(req.url).pathname, body, Object.fromEntries(req.headers), deps);
   return Response.json(out.body, { status: out.status });
 };
 

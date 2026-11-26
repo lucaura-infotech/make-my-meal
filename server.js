@@ -1,5 +1,6 @@
-// Local development server: serves /public and the /api routes, stores users in data/users.json.
-// Run: npm start   (no dependencies needed)
+// Local development server: serves /public and the /api routes.
+// Storage: MongoDB when MONGODB_URI is set (run `npm install` first), otherwise data/users.json.
+// Run: npm start
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -12,12 +13,20 @@ const PUBLIC = path.join(ROOT, "public");
 const DATA = path.join(ROOT, "data", "users.json");
 const PORT = Number(process.env.PORT) || 8888;
 
-fs.mkdirSync(path.dirname(DATA), { recursive: true });
-let db = fs.existsSync(DATA) ? JSON.parse(fs.readFileSync(DATA, "utf8")) : {};
-const store = {
-  get: async (k) => db[k] || null,
-  set: async (k, v) => { db[k] = v; fs.writeFileSync(DATA, JSON.stringify(db, null, 2)); },
-};
+let store;
+if (process.env.MONGODB_URI) {
+  const { mongoStore } = await import("./lib/store-mongo.js");
+  store = mongoStore(process.env.MONGODB_URI, process.env.MONGODB_DB);
+  console.log("Storage: MongoDB");
+} else {
+  fs.mkdirSync(path.dirname(DATA), { recursive: true });
+  const db = fs.existsSync(DATA) ? JSON.parse(fs.readFileSync(DATA, "utf8")) : {};
+  store = {
+    get: async (k) => db[k] || null,
+    set: async (k, v) => { db[k] = v; fs.writeFileSync(DATA, JSON.stringify(db, null, 2)); },
+  };
+  console.log("Storage: data/users.json (set MONGODB_URI to use MongoDB)");
+}
 const deps = { store, ...makeAuth(process.env.APP_SECRET || "local-dev-secret-change-me") };
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".webmanifest": "application/manifest+json" };
