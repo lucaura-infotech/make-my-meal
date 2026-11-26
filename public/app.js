@@ -210,16 +210,61 @@ function detailsFields(u) {
     <div class="field reveal" id="tri" ${u.pregnancy === "pregnant" ? "" : "hidden"}><span class="label">Which trimester?</span>
       ${chips("trimester", [["1", "1st (0–13 wks)"], ["2", "2nd (14–27 wks)"], ["3", "3rd (28+ wks)"]], String(u.trimester || 1), "radio")}
       <div class="callout">We'll keep you at healthy, steady nourishment — no weight-loss deficit during pregnancy. Please share this chart with your gynaecologist.</div></div>` : ""}
-    <div class="field"><label for="bodyFat">Body fat % <span class="hint">(optional — from a smart scale or DEXA; makes calories more accurate)</span></label>
-      <div class="unit"><input id="bodyFat" name="bodyFat" type="number" inputmode="decimal" min="3" max="60" step="0.1" value="${esc(u.bodyFat || "")}" placeholder="e.g. 22"><span>%</span></div></div>
+    <div class="field"><label for="bodyFat">Body fat % <span class="hint">(optional — skip if you don't know, we'll calculate without it)</span></label>
+      <div class="unit"><input id="bodyFat" name="bodyFat" type="number" inputmode="decimal" min="3" max="60" step="0.1" value="${esc(u.bodyFat || "")}" placeholder="Leave blank if unsure"><span>%</span></div>
+      <button type="button" class="btn-text est-toggle" id="estToggle" aria-expanded="false">📏 Don't know? Estimate it with a measuring tape</button>
+      <div class="estimator reveal" id="estimator" hidden>
+        <p class="hint">Use a soft tape, measure on bare skin, relaxed (don't suck in!). This is the US Navy method — usually within 3–4%.</p>
+        <div class="row">
+          <div class="field"><label for="estNeck">Neck</label><div class="unit"><input id="estNeck" type="number" inputmode="decimal" step="0.1" placeholder="just below Adam's apple"><span>cm</span></div></div>
+          <div class="field"><label for="estWaist">Waist</label><div class="unit"><input id="estWaist" type="number" inputmode="decimal" step="0.1" placeholder="${fem ? "narrowest point" : "at belly button"}"><span>cm</span></div></div>
+          ${fem ? `<div class="field"><label for="estHip">Hips</label><div class="unit"><input id="estHip" type="number" inputmode="decimal" step="0.1" placeholder="widest point"><span>cm</span></div></div>` : ""}
+        </div>
+        <div class="est-result"><span id="estOut">Enter your measurements</span><button type="button" class="btn btn-lime btn-sm" id="estUse" disabled>Use this</button></div>
+      </div></div>
     <div class="field"><span class="label">Any health conditions? <span class="hint">(select all that apply)</span></span>${chips("conditions", CONDITIONS, u.conditions)}</div>
     <div class="field"><span class="label">Food allergies / intolerances</span>${chips("allergies", ALLERGIES, u.allergies)}</div>
     <div class="field"><span class="label">Favourite cuisine</span>${chips("cuisine", CUISINES, u.cuisine || "any", "radio")}</div>
     <div class="field"><span class="label">Meals per day</span>${chips("mealsPerDay", [["3", "3 meals"], ["4", "4 meals"], ["5", "5 meals"], ["6", "6 meals"]], String(u.mealsPerDay || 5), "radio")}</div>`;
 }
 
+// US Navy body-fat formula (all measurements in cm)
+function navyBodyFat(gender, height, neck, waist, hip) {
+  const L = Math.log10;
+  const bf = gender === "male"
+    ? 495 / (1.0324 - 0.19077 * L(waist - neck) + 0.15456 * L(height)) - 450
+    : 495 / (1.29579 - 0.35004 * L(waist + hip - neck) + 0.221 * L(height)) - 450;
+  return Number.isFinite(bf) && bf >= 3 && bf <= 60 ? Math.round(bf * 10) / 10 : null;
+}
+
 function wireDetails(form) {
   form.addEventListener("change", (e) => { if (e.target.name === "pregnancy") $("#tri", form).hidden = e.target.value !== "pregnant"; });
+  // estimator (re-wired with event delegation so it survives re-renders on the profile page)
+  let est = null;
+  form.addEventListener("click", (e) => {
+    if (e.target.id === "estToggle") {
+      const box = $("#estimator", form); box.hidden = !box.hidden;
+      e.target.setAttribute("aria-expanded", String(!box.hidden));
+      if (!box.hidden) $("#estNeck", form).focus();
+    }
+    if (e.target.id === "estUse" && est) {
+      $("#bodyFat", form).value = est; $("#estimator", form).hidden = true;
+      $("#estToggle", form).setAttribute("aria-expanded", "false");
+      toast(`Body fat set to ${est}% 👍`);
+    }
+  });
+  form.addEventListener("input", (e) => {
+    if (!e.target.id?.startsWith("est")) return;
+    const gender = form.querySelector("[name=gender]:checked")?.value || me?.gender;
+    const height = Number(form.querySelector("#height")?.value || me?.height);
+    const n = (id) => Number($(id, form)?.value) || 0;
+    const neck = n("#estNeck"), waist = n("#estWaist"), hip = n("#estHip");
+    const ready = neck > 0 && waist > 0 && (gender === "male" || hip > 0);
+    est = ready ? navyBodyFat(gender, height, neck, waist, hip) : null;
+    $("#estOut", form).innerHTML = !ready ? "Enter your measurements"
+      : est ? `Estimated body fat: <b>${est}%</b>` : "Those numbers don't look right — please re-measure (waist should be bigger than neck).";
+    $("#estUse", form).disabled = !est;
+  });
 }
 
 function pageDetails() {
