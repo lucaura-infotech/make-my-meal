@@ -9,7 +9,7 @@ const EVENTS = {
   profile_update: ["✏️", "Updated profile"], plan_regenerate: ["🔄", "New meal ideas"],
   admin_login: ["🛡️", "Admin logged in"], admin_login_failed: ["🚨", "Admin login failed"],
   admin_login_blocked: ["⛔", "Admin login blocked"], admin_setup: ["🛡️", "Admin account created"],
-  admin_setup_failed: ["🚨", "Admin setup failed"], admin_password_reset: ["🔑", "Admin password reset"], admin_reset_failed: ["🚨", "Admin reset failed (wrong key)"], admin_password_changed: ["🔑", "Admin password changed"],
+  admin_setup_failed: ["🚨", "Admin setup failed"], admin_password_changed: ["🔑", "Admin password changed"],
   weigh_in: ["⚖️", "Logged weight"], checkin: ["✅", "Daily check-in"], meal_swap: ["🔁", "Swapped a meal"], reminders_update: ["🔔", "Changed reminders"],
 };
 const DEMO = !!window.MMM_LOCAL_API;
@@ -105,35 +105,12 @@ async function pageGate() {
     <form id="f"><div class="err"></div>
       <div class="field"><label for="username">Username</label><input id="username" name="username" type="text" value="${esc(status.username)}" autocomplete="username" autocapitalize="off" required></div>
       <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
-      <button class="btn btn-primary" style="width:100%" type="submit">Log in</button></form>
-    <p class="switch"><button type="button" class="btn-text" id="forgot">Forgot password?</button></p>`;
+      <button class="btn btn-primary" style="width:100%" type="submit">Log in</button></form>`;
   wireForm($("#f"), async (d) => {
     const r = await adminApi("/login", { method: "POST", body: { username: d.username, password: d.password } });
     adminSession.token = r.token; renderAdmin();
   });
-  $("#forgot").onclick = () => pageReset();
   $("#password").focus();
-}
-
-function pageReset() {
-  adminNav();
-  app.innerHTML = `<div class="form-shell"><div class="wrap" style="max-width:460px"><div class="panel">
-    <span class="eyebrow">Admin</span><h2>Reset admin password</h2>
-    <p class="hint">Enter the <b>setup key</b> from the server settings (ADMIN_SETUP_KEY) and choose a new password. All old admin sessions will be signed out.</p>
-    <form id="f" autocomplete="off"><div class="err"></div>
-      <div class="field"><label for="setupKey">Setup key</label><input id="setupKey" name="setupKey" type="password" required></div>
-      <div class="field"><label for="password">New admin password</label><input id="password" name="password" type="password" autocomplete="new-password" required>${pwRules}</div>
-      <div class="field"><label for="confirm">Confirm password</label><input id="confirm" name="confirm" type="password" autocomplete="new-password" required></div>
-      <button class="btn btn-primary" style="width:100%" type="submit">Reset password</button></form>
-    <p class="switch"><button type="button" class="btn-text" id="back">← Back to login</button></p>
-  </div></div></div>`;
-  wireForm($("#f"), async (d) => {
-    if (d.password !== d.confirm) throw new Error("Passwords don't match.");
-    const r = await adminApi("/reset", { method: "POST", body: { setupKey: d.setupKey, password: d.password } });
-    adminSession.token = r.token; toast("Password reset 🔑 — you're logged in"); go();
-  });
-  $("#back").onclick = () => pageGate();
-  $("#setupKey").focus();
 }
 
 // ---------- overview ----------
