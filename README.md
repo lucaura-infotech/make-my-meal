@@ -17,6 +17,12 @@ Register with your basics (gender, age, height, weight, goal, activity, diet typ
 - **Languages:** English, Hindi, Gujarati (dish names, recipes and coach tips stay in English)
 - `npm test` also runs `scripts/test-features.mjs`
 
+## Calorie pace chart
+While signing up (and on the dashboard), users see a calculator-style table of daily calories and choose a pace:
+maintain · mild loss 0.25 kg/wk · loss 0.5 kg/wk · extreme loss 1 kg/wk · mild gain · gain · fast gain.
+Extreme loss is only offered to adults with BMI ≥ 25 (never during pregnancy/breastfeeding or with kidney issues), and calories never go below 1,200 (women) / 1,500 (men).
+Optional **zigzag calorie cycling** keeps the weekly total but eats at maintenance on Saturday and Sunday.
+
 ## Admin panel
 Open `/admin` (e.g. `makemymeal.netlify.app/admin`) — it isn't linked anywhere on the public site and is hidden from search engines. Username: `administrator`.
 - **First visit:** enter the `ADMIN_SETUP_KEY` (from the server environment) and choose a strong password (10+ chars, letters, numbers, a symbol).

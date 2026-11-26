@@ -150,6 +150,7 @@ async function pageOverview() {
     <div class="grid2">
       <div class="chart-wrap"><h3>Diet type</h3>${bars(s.byDiet, s.labels.diet, n)}</div>
       <div class="chart-wrap"><h3>Goal</h3>${bars(s.byGoal, s.labels.goal, n)}</div>
+      <div class="chart-wrap"><h3>Pace chosen</h3>${bars(s.byPace, s.labels.pace, n)}</div>
       <div class="chart-wrap"><h3>BMI category</h3>${bars(s.byBmi, {}, n)}</div>
       <div class="chart-wrap"><h3>Gender</h3>${bars(s.byGender, { male: "Male", female: "Female" }, n)}</div>
       <div class="chart-wrap"><h3>Health conditions</h3>${bars(s.byConditions, s.labels.conditions, n)}</div>
@@ -238,7 +239,8 @@ async function pageUser(email) {
       <div class="chart-wrap"><h3>Current plan</h3>${kv([
         ["Calories", `${esc(T.calories)} kcal/day`], ["Maintenance", `${esc(T.tdee)} kcal`], ["BMR", `${esc(T.bmr)} kcal`],
         ["Protein", `${esc(T.protein)} g`], ["Carbs", `${esc(T.carbs)} g`], ["Fat", `${esc(T.fat)} g`], ["Water", `${esc(T.water)} L`],
-        ["Plan type", esc({ lose: "Fat loss", maintain: "Maintenance", gain: "Muscle gain" }[T.effectiveGoal] || "—")]])}
+        ["Plan type", esc({ lose: "Fat loss", maintain: "Maintenance", gain: "Muscle gain" }[T.effectiveGoal] || "—")],
+        ["Pace", `${esc(T.paceLabel || "—")}${T.weeklyKg ? ` (${T.weeklyKg > 0 ? "+" : ""}${esc(T.weeklyKg)} kg/week)` : ""}${T.zigzag ? ` · zigzag ${esc(T.zigzag.low)}/${esc(T.zigzag.high)}` : ""}`]])}
         ${(T.notes || []).map((x) => `<div class="note">⚠️ ${esc(x)}</div>`).join("")}</div>
       <div class="chart-wrap"><h3>Routine & lifestyle</h3>${kv([
         ["Target", u.targetWeight ? `${esc(u.targetWeight)} kg${u.targetDate ? ` by ${esc(fmtDate(u.targetDate))}` : ""}${T.target?.eta ? ` <span class="hint">(healthy ETA ${esc(fmtDate(T.target.eta))})</span>` : ""}` : "Not set"],

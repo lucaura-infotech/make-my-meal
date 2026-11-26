@@ -160,10 +160,95 @@ function basicsFields(u = {}, withAccount = true) {
       <div class="field"><label for="height">Height</label><div class="unit"><input id="height" name="height" type="number" inputmode="decimal" min="120" max="230" step="0.1" value="${esc(u.height)}" required><span>cm</span></div></div>
       <div class="field"><label for="weight">Weight</label><div class="unit"><input id="weight" name="weight" type="number" inputmode="decimal" min="30" max="250" step="0.1" value="${esc(u.weight)}" required><span>kg</span></div></div>
     </div>
-    <div class="field"><span class="label">My goal</span>${tiles("goal", GOALS, u.goal)}</div>
     <div class="field"><label for="activity">Activity level</label><select id="activity" name="activity" required>
       <option value="">Choose one…</option>${ACTIVITY.map(([v, t]) => `<option value="${v}" ${u.activity === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+    <div class="field"><span class="label">My goal</span>${tiles("goal", GOALS, u.goal)}</div>
+    <div class="field" id="paceBox" data-pace="${esc(u.plan?.targets?.pace || u.pace || "")}" data-zigzag="${u.zigzag ? "yes" : ""}"></div>
     <div class="field"><span class="label">Diet type</span>${tiles("dietType", DIETS, u.dietType)}</div>`;
+}
+
+// ---------- calorie pace chart ----------
+const PACE_ROWS = {
+  lose: ["maintain", "mild_loss", "loss", "extreme_loss"],
+  gain: ["maintain", "mild_gain", "gain", "fast_gain"],
+  maintain: ["maintain"],
+};
+const PACE_DEFAULT = { lose: "loss", gain: "mild_gain", maintain: "maintain" };
+const fmtN = (n) => Number(n).toLocaleString("en-IN");
+const kgWeek = (kg) => (kg === 0 ? "" : `${Math.abs(kg)} kg/week`);
+
+function zigzagDays(opt, gender) {
+  const high = opt.tdee, cal = opt.calories;
+  if (cal >= high - 50) return null;
+  const low = Math.round((cal * 7 - high * 2) / 5 / 10) * 10;
+  if (low < (gender === "male" ? 1500 : 1200)) return { blocked: true };
+  return { high, low, days: [low, low, low, low, low, high, high] };
+}
+function zigzagTable(z) {
+  const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  return `<table class="zz"><thead><tr>${names.map((d) => `<th>${d}</th>`).join("")}</tr></thead>
+    <tbody><tr>${z.days.map((c) => `<td class="${c === z.high ? "hi" : ""}">${fmtN(c)}</td>`).join("")}</tr></tbody></table>
+    <p class="hint">Same weekly total as eating ${fmtN(Math.round((z.low * 5 + z.high * 2) / 7 / 10) * 10)} every day — the 2 higher days help you stick with it.</p>`;
+}
+
+// interactive: rows are radio buttons named "pace"
+function paceChart(options, goal, selected, zigzag, gender) {
+  const rows = PACE_ROWS[goal] || PACE_ROWS.maintain;
+  const byKey = Object.fromEntries(options.map((o) => [o.key, o]));
+  const sel = byKey[selected];
+  const z = sel && sel.kg < 0 ? zigzagDays(sel, gender) : null;
+  return `<span class="label">How fast? <span class="hint">(daily calories for each pace)</span></span>
+    <div class="pace-chart">${rows.map((k) => { const o = byKey[k]; return `
+      <label class="pace-row ${o.allowed ? "" : "off"}">
+        <input type="radio" name="pace" value="${o.key}" ${o.key === selected ? "checked" : ""} ${o.allowed ? "" : "disabled"}>
+        <span class="pace-l"><b>${esc(o.label)}</b>${o.kg ? `<small>${kgWeek(o.kg)}</small>` : ""}${o.warn && o.allowed ? `<em class="warn">Short-term only</em>` : ""}${o.allowed ? "" : `<em>${esc(o.reason)}</em>`}</span>
+        <span class="pace-r"><b>${fmtN(o.calories)}</b><small>${o.pct}%</small><span>Calories/day</span>${o.capped ? `<em>minimum safe level</em>` : ""}</span>
+      </label>`; }).join("")}</div>
+    ${goal === "lose" && sel?.kg < 0 && z ? `<div class="zz-box">${chips("zigzag", [["yes", "🔀 Zigzag calorie cycling"]], zigzag ? "yes" : "")}
+      <p class="hint">Eat less on weekdays and at maintenance on the weekend — same weekly calories, easier to stick to and helps avoid plateaus.</p>
+      ${zigzag ? (z.blocked ? `<div class="callout">Zigzag would take your weekdays below the minimum safe calories, so it isn't available at this pace.</div>` : zigzagTable(z)) : ""}</div>` : ""}`;
+}
+
+function wirePace(form, u = {}) {
+  const box = $("#paceBox", form);
+  let options = null, t = null;
+  const state = () => {
+    const d = formData(form);
+    return { d, goal: d.goal || u.goal || "", pace: d.pace || box.dataset.pace || "", zig: form.querySelector("[name=zigzag]") ? !!form.querySelector("[name=zigzag]:checked") : box.dataset.zigzag === "yes" };
+  };
+  const draw = () => {
+    const { d, goal } = state();
+    if (!goal) { box.innerHTML = ""; return; }
+    if (!options) { box.innerHTML = `<span class="label">How fast?</span><p class="hint pace-wait">Fill in gender, age, height, weight and activity to see your daily calories.</p>`; return; }
+    let { pace, zig } = state();
+    const rows = PACE_ROWS[goal] || PACE_ROWS.maintain;
+    const ok = (k) => rows.includes(k) && options.find((o) => o.key === k)?.allowed;
+    if (!ok(pace)) pace = ok(PACE_DEFAULT[goal]) ? PACE_DEFAULT[goal] : "maintain";
+    box.dataset.pace = pace; box.dataset.zigzag = zig ? "yes" : "";
+    box.innerHTML = paceChart(options, goal, pace, zig, d.gender || u.gender);
+  };
+  const fetchOptions = async () => {
+    const d = formData(form);
+    const body = { gender: d.gender || u.gender, age: d.age, height: d.height, weight: d.weight, activity: d.activity, bodyFat: u.bodyFat, pregnancy: u.pregnancy, conditions: u.conditions };
+    if (!body.gender || !body.age || !body.height || !body.weight || !body.activity) { options = null; return draw(); }
+    try { options = (await api("/estimate", { method: "POST", body })).options; } catch { options = null; }
+    draw();
+  };
+  form.addEventListener("input", (e) => { if (["age", "height", "weight"].includes(e.target.name)) { clearTimeout(t); t = setTimeout(fetchOptions, 350); } });
+  form.addEventListener("change", (e) => {
+    const n = e.target.name;
+    if (["gender", "activity"].includes(n)) fetchOptions();
+    else if (n === "goal") { box.dataset.pace = ""; draw(); }
+    else if (n === "pace" || n === "zigzag") { if (n === "pace") box.dataset.pace = e.target.value; draw(); }
+  });
+  fetchOptions();
+}
+// explicit zigzag value only when the form has the chart
+function paceData(form, d) {
+  const box = $("#paceBox", form);
+  if (box && box.innerHTML) { d.pace = box.dataset.pace || d.pace; d.zigzag = box.dataset.zigzag === "yes"; }
+  else delete d.zigzag;
+  return d;
 }
 
 function pageRegister() {
@@ -180,10 +265,10 @@ function pageRegister() {
       </form>
       <p class="switch">Already registered? <a href="#/login">Log in</a></p>
     </div></div></div>`;
-  const f = $("#f");
+  const f = $("#f"); wirePace(f);
   f.addEventListener("submit", (e) => {
     e.preventDefault();
-    const d = formData(f);
+    const d = paceData(f, formData(f));
     if (!d.gender) return showErr(f, "Please choose male or female.");
     if (!d.goal) return showErr(f, "Please choose your goal.");
     if (!d.dietType) return showErr(f, "Please choose a diet type.");
@@ -396,14 +481,14 @@ function pageProfile() {
         <div class="form-actions"><a class="btn-text" href="#/dashboard">Cancel</a><button class="btn btn-primary" type="submit">Save & update chart</button></div>
       </form>
     </div></div></div>`;
-  const f = $("#f"); wireDetails(f); wireLifestyle(f);
+  const f = $("#f"); wireDetails(f); wireLifestyle(f); wirePace(f, me);
   f.addEventListener("change", (e) => {
     if (e.target.name === "gender") { const cur = { ...me, ...formData(f), gender: e.target.value }; $("#more").innerHTML = detailsFields(cur); }
   });
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     submitting(f, async () => {
-      const r = await api("/profile", { method: "PUT", body: { ...lifestyleData(f), detailsCompleted: true } });
+      const r = await api("/profile", { method: "PUT", body: { ...paceData(f, lifestyleData(f)), detailsCompleted: true } });
       me = r.user; toast("Saved — chart updated 💪"); location.hash = "#/dashboard";
     });
   });
@@ -555,6 +640,8 @@ function pageDashboard() {
       <div class="stat"><div class="k">Water</div><div class="v">${T.water} <small>L/day</small></div><div class="s">≈ ${T.waterGlasses} glasses</div></div>
     </div>
     ${T.notes.length ? `<div class="notes">${T.notes.map((n) => `<div class="note">⚠️ ${esc(n)}</div>`).join("")}</div>` : ""}
+    ${T.options ? `<div class="chart-wrap no-print"><div class="row-head"><h3>🎯 Your calorie plan</h3><span class="hint">tap a row to switch</span></div>
+      <form id="paceForm"><div class="err"></div><div id="paceBox" data-pace="${esc(T.pace)}" data-zigzag="${T.zigzag ? "yes" : ""}">${paceChart(T.options, me.goal, T.pace, !!me.zigzag, me.gender)}</div></form></div>` : ""}
     <div class="grid2">${progressCard(T)}${checkinCard(T)}</div>
     <div class="chart-wrap" id="plan">
       <div class="tabs no-print" role="tablist">${plan.days.map((d, i) => `<button role="tab" data-i="${i}" aria-selected="${i === activeDay}">${d.day.slice(0, 3)}</button>`).join("")}</div>
@@ -573,7 +660,7 @@ function pageDashboard() {
   const showDay = (i) => {
     activeDay = i; const d = plan.days[i];
     app.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(+b.dataset.i === i)));
-    $("#day").innerHTML = `<div class="day-total"><b>${d.day}</b><span>${d.total.k} kcal · P ${d.total.p}g · C ${d.total.c}g · F ${d.total.f}g</span></div>${mealRows(d, i)}
+    $("#day").innerHTML = `<div class="day-total"><b>${d.day}</b>${d.kind ? `<span class="day-kind ${d.kind}">${d.kind === "high" ? "⬆️ Higher day" : "⬇️ Lower day"} · target ${d.calories} kcal</span>` : ""}<span>${d.total.k} kcal · P ${d.total.p}g · C ${d.total.c}g · F ${d.total.f}g</span></div>${mealRows(d, i)}
       <div class="actions" style="margin-top:12px"><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(dayText(d))}">📲 Share ${d.day}'s plan on WhatsApp</a></div>`;
   };
   showDay(activeDay);
@@ -598,6 +685,20 @@ function pageDashboard() {
       try { me = (await api("/plan/swap", { method: "POST", body: { day: activeDay, slot, name: btn.dataset.pick } })).user; pageDashboard(); toast("Meal swapped 👍"); }
       catch (err) { toast(err.message); btn.disabled = false; }
     }
+  });
+
+  // switch pace / zigzag
+  const pf = $("#paceForm");
+  if (pf) pf.addEventListener("change", async (e) => {
+    if (!["pace", "zigzag"].includes(e.target.name)) return;
+    const box = $("#paceBox", pf);
+    const pace = e.target.name === "pace" ? e.target.value : box.dataset.pace;
+    const zigzag = e.target.name === "zigzag" ? e.target.checked : box.dataset.zigzag === "yes";
+    try {
+      me = (await api("/profile", { method: "PUT", body: { pace, zigzag } })).user;
+      const y = window.scrollY; pageDashboard(); window.scrollTo(0, y);
+      toast(e.target.name === "zigzag" ? (zigzag ? "Zigzag on 🔀" : "Zigzag off") : `Switched to ${me.plan.targets.paceLabel.toLowerCase()} — ${me.plan.targets.calories} kcal/day`);
+    } catch (err) { toast(err.message); }
   });
 
   // weigh-in
