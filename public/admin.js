@@ -285,7 +285,7 @@ async function pageUsers() {
 }
 
 function exportCsv() {
-  const cols = ["name", "email", "gender", "age", "height", "weight", "bmi", "bmiCategory", "calories", "goal", "dietType", "pregnancy", "conditions", "allergies", "cuisine", "detailsCompleted", "createdAt", "lastLoginAt", "loginCount"];
+  const cols = ["name", "email", "gender", "age", "height", "weight", "bmi", "bmiCategory", "calories", "goal", "dietType", "pregnancy", "conditions", "allergies", "cuisines", "detailsCompleted", "createdAt", "lastLoginAt", "loginCount"];
   // prefix risky first characters so spreadsheet apps don't run them as formulas (CSV injection)
   const cell = (v) => { let s = Array.isArray(v) ? v.join("; ") : String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
   const csv = [cols.join(","), ...lastUsers.map((u) => cols.map((c) => cell(u[c])).join(","))].join("\r\n");
@@ -318,7 +318,7 @@ async function pageUser(email) {
         ["Goal", esc(goalName(u.goal))], ["Activity", esc(u.activity)], ["Diet type", esc(dietName(u.dietType))]])}</div>
       <div class="chart-wrap"><h3>Health & preferences</h3>${kv([
         ["Pregnancy", preg], ["Conditions", list(u.conditions, CONDITIONS)], ["Allergies", list(u.allergies, ALLERGIES)],
-        ["Cuisine", esc(label(CUISINES, u.cuisine || "any"))], ["Meals / day", esc(u.mealsPerDay || 5)], ["Step 2 done", u.detailsCompleted ? "✅ Yes" : "❌ Skipped"]])}</div>
+        ["Cuisine", (u.cuisines?.length ? u.cuisines : [u.cuisine || "any"]).map((c) => esc(label(CUISINES, c))).join(", ")], ["Meals / day", esc(u.mealsPerDay || 5)], ["Step 2 done", u.detailsCompleted ? "✅ Yes" : "❌ Skipped"]])}</div>
       <div class="chart-wrap"><h3>Current plan</h3>${kv([
         ["Calories", `${esc(T.calories)} kcal/day`], ["Maintenance", `${esc(T.tdee)} kcal`], ["BMR", `${esc(T.bmr)} kcal`],
         ["Protein", `${esc(T.protein)} g`], ["Carbs", `${esc(T.carbs)} g`], ["Fat", `${esc(T.fat)} g`], ["Water", `${esc(T.water)} L`],

@@ -141,6 +141,16 @@
     ["Save new password", "नया पासवर्ड सेव करें", "નવો પાસવર્ડ સેવ કરો"], ["🔒 Change password", "🔒 पासवर्ड बदलें", "🔒 પાસવર્ડ બદલો"], ["Password changed 🔒", "पासवर्ड बदल गया 🔒", "પાસવર્ડ બદલાઈ ગયો 🔒"],
     ["Current password is wrong.", "मौजूदा पासवर्ड गलत है।", "હાલનો પાસવર્ડ ખોટો છે."], ["New passwords don't match.", "नए पासवर्ड मेल नहीं खाते।", "નવા પાસવર્ડ મેળ ખાતા નથી."], ["Don't use your date of birth as your password.", "जन्म तिथि को पासवर्ड न बनाएँ।", "જન્મ તારીખને પાસવર્ડ ન બનાવો."],
     ["Your account has been deactivated. Please contact Make My Meal support.", "आपका अकाउंट निष्क्रिय कर दिया गया है। कृपया Make My Meal सपोर्ट से संपर्क करें।", "તમારું ખાતું નિષ્ક્રિય કરાયું છે. કૃપા કરી Make My Meal સપોર્ટનો સંપર્ક કરો."],
+    ["⬇️ Lose weight", "⬇️ वज़न घटाएँ", "⬇️ વજન ઘટાડો"], ["⬆️ Gain weight", "⬆️ वज़न बढ़ाएँ", "⬆️ વજન વધારો"], ["(select all you like)", "(जो पसंद हों सब चुनें)", "(જે ગમે તે બધું પસંદ કરો)"],
+    // BMI calculator
+    ["📏 Just want to check your BMI? Try the free calculator ↓", "📏 सिर्फ़ BMI देखना है? मुफ़्त कैलकुलेटर आज़माएँ ↓", "📏 ફક્ત BMI જોવું છે? મફત કેલ્ક્યુલેટર અજમાવો ↓"],
+    ["Free tool", "मुफ़्त टूल", "મફત ટૂલ"], ["BMI calculator", "BMI कैलकुलेटर", "BMI કેલ્ક્યુલેટર"],
+    ["Body Mass Index compares your weight to your height. It's a quick first check — your full plan also looks at age, activity and goals.", "बॉडी मास इंडेक्स आपके वज़न की तुलना आपकी लंबाई से करता है। यह पहली झलक है — पूरा प्लान उम्र, सक्रियता और लक्ष्य भी देखता है।", "બોડી માસ ઇન્ડેક્સ તમારા વજનની સરખામણી તમારી ઊંચાઈ સાથે કરે છે. આ પહેલી ઝલક છે — પૂરો પ્લાન ઉંમર, સક્રિયતા અને લક્ષ્ય પણ જુએ છે."],
+    ["ft + in", "फ़ुट + इंच", "ફૂટ + ઇંચ"], ["Calculate BMI", "BMI निकालें", "BMI ગણો"], ["Enter your height and weight to see your BMI.", "अपना BMI देखने के लिए लंबाई और वज़न डालें।", "તમારું BMI જોવા માટે ઊંચાઈ અને વજન લખો."],
+    ["Your BMI", "आपका BMI", "તમારું BMI"], ["Under", "कम", "ઓછું"], ["Over", "ज़्यादा", "વધુ"],
+    ["You're in the healthy range — great! A good diet keeps you here and builds strength.", "आप स्वस्थ सीमा में हैं — बहुत बढ़िया! सही डाइट आपको यहीं रखेगी और ताकत बढ़ाएगी।", "તમે તંદુરસ્ત મર્યાદામાં છો — સરસ! સારો ડાયેટ તમને અહીં રાખશે અને તાકાત વધારશે."],
+    ["Want to know exactly what to eat?", "जानना है कि ठीक-ठीक क्या खाएँ?", "જાણવું છે કે બરાબર શું ખાવું?"],
+    ["Create a free account to get your daily calories, protein target and a 7-day Indian diet chart made for your body and goal.", "मुफ़्त अकाउंट बनाएँ और पाएँ अपनी रोज़ की कैलोरी, प्रोटीन लक्ष्य और आपके शरीर व लक्ष्य के लिए बना 7 दिन का भारतीय डाइट चार्ट।", "મફત ખાતું બનાવો અને મેળવો તમારી રોજની કેલરી, પ્રોટીન લક્ષ્ય અને તમારા શરીર તથા લક્ષ્ય માટે બનેલો 7 દિવસનો ભારતીય ડાયેટ ચાર્ટ."],
     // toasts & common errors
     ["Your chart is ready 🎉", "आपका चार्ट तैयार है 🎉", "તમારો ચાર્ટ તૈયાર છે 🎉"], ["Saved — chart updated 💪", "सेव हो गया — चार्ट अपडेट 💪", "સેવ થયું — ચાર્ટ અપડેટ 💪"], ["Fresh meal ideas loaded 🥗", "नए खाने के आइडिया आ गए 🥗", "નવા ભોજનના આઇડિયા આવી ગયા 🥗"],
     ["Meal swapped 👍", "खाना बदल दिया 👍", "ભોજન બદલાઈ ગયું 👍"], ["Weight logged — plan updated 📈", "वज़न दर्ज — प्लान अपडेट 📈", "વજન નોંધાયું — પ્લાન અપડેટ 📈"], ["Great work! 💪", "शाबाश! 💪", "શાબાશ! 💪"], ["Every bit counts 👍", "हर छोटा कदम मायने रखता है 👍", "દરેક નાનું પગલું મહત્વનું છે 👍"],
@@ -178,6 +188,10 @@
     [/^(Good morning|Good afternoon|Good evening), (.+) 👋$/, (l, m) => `${{ hi: { "Good morning": "सुप्रभात", "Good afternoon": "नमस्ते", "Good evening": "शुभ संध्या" }, gu: { "Good morning": "સુપ્રભાત", "Good afternoon": "નમસ્તે", "Good evening": "શુભ સાંજ" } }[l][m[1]]}, ${m[2]} 👋`],
     [/^(\d+)-day streak$/, (l, m) => (l === "hi" ? `लगातार ${m[1]} दिन` : `સળંગ ${m[1]} દિવસ`)],
     [/^📅 Today · (\w+)$/, (l, m) => `📅 ${l === "hi" ? "आज" : "આજે"} · ${DICT[l].get(m[1]) || m[1]}`],
+    [/^Healthy weight for your height:$/, (l) => (l === "hi" ? "आपकी लंबाई के लिए स्वस्थ वज़न:" : "તમારી ઊંચાઈ માટે તંદુરસ્ત વજન:")],
+    [/^You're below the healthy range\. Gaining about ([\d.]+) kg would bring you to a healthy weight\.$/, (l, m) => (l === "hi" ? `आप स्वस्थ सीमा से कम हैं। लगभग ${m[1]} kg बढ़ाने से आप स्वस्थ वज़न पर आ जाएँगे।` : `તમે તંદુરસ્ત મર્યાદાથી ઓછા છો. લગભગ ${m[1]} kg વધારવાથી તમે તંદુરસ્ત વજને આવી જશો.`)],
+    [/^You're a little above the healthy range\. Losing about ([\d.]+) kg would bring you into it\.$/, (l, m) => (l === "hi" ? `आप स्वस्थ सीमा से थोड़ा ऊपर हैं। लगभग ${m[1]} kg घटाने से आप उसमें आ जाएँगे।` : `તમે તંદુરસ્ત મર્યાદાથી થોડા ઉપર છો. લગભગ ${m[1]} kg ઘટાડવાથી તમે તેમાં આવી જશો.`)],
+    [/^Your BMI is in the obese range\. Losing about ([\d.]+) kg would bring you to a healthy weight — steady, safe steps work best\.$/, (l, m) => (l === "hi" ? `आपका BMI मोटापे की सीमा में है। लगभग ${m[1]} kg घटाने से आप स्वस्थ वज़न पर आ जाएँगे — धीरे-धीरे, सुरक्षित कदम सबसे अच्छे हैं।` : `તમારું BMI સ્થૂળતાની મર્યાદામાં છે. લગભગ ${m[1]} kg ઘટાડવાથી તમે તંદુરસ્ત વજને આવી જશો — ધીમે ધીમે, સુરક્ષિત પગલાં શ્રેષ્ઠ છે.`)],
     [/^1 standard serving(.*)$/, (l, m) => (l === "hi" ? `1 सामान्य हिस्सा${m[1]}` : `1 સામાન્ય ભાગ${m[1]}`)],
     [/^([\d.]+)× standard serving(.*)$/, (l, m) => (l === "hi" ? `${m[1]}× सामान्य हिस्सा${m[2]}` : `${m[1]}× સામાન્ય ભાગ${m[2]}`)],
   ];

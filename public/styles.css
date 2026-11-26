@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 :root {
   --leaf: #1f5f3f;
   --leaf-2: #2f7d55;
@@ -482,3 +483,19 @@ ul.today li.next .t::after { content: " · next"; color: var(--leaf); }
 .contact-list { display: grid; gap: 8px; }
 .contact-list .btn { justify-content: flex-start; }
 @media (max-width: 600px) { .stack td[data-l="Actions"] { padding-top: 8px; } }
+.pace-group { margin: 10px 0 0; font-weight: 700; font-size: .82rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+
+/* landing BMI calculator */
+.bmi-jump { margin: 14px 0 0; }
+.bmi-jump .btn-text { padding: 6px 0; }
+.bmi-sec { padding-top: 8px; }
+.bmi-card { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; background: var(--paper); border: 1px solid var(--line); border-radius: 24px; padding: 28px; box-shadow: var(--shadow); }
+.bmi-out { background: var(--lime-soft); border-radius: 18px; padding: 22px; align-self: start; }
+.bmi-empty { text-align: center; padding: 30px 10px; }
+.bmi-num { font-family: var(--display); font-size: 3.4rem; line-height: 1; color: var(--leaf); margin: 4px 0 8px; }
+.gauge-l { display: grid; grid-template-columns: 18% 32% 25% 25%; font-size: .72rem; color: var(--muted); margin-top: 4px; }
+.bmi-msg { margin: 14px 0 6px; font-weight: 500; }
+.bmi-cta { margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(31,95,63,.18); }
+.bmi-cta p { margin: 0 0 12px; font-size: .95rem; }
+.bmi-cta .cta-row { margin-top: 0; }
+@media (max-width: 760px) { .bmi-card { grid-template-columns: 1fr; padding: 20px; gap: 18px; } }

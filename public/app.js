@@ -87,10 +87,12 @@ function ageFromDob(dob) {
 }
 const isoYearsAgo = (y) => { const d = new Date(); d.setFullYear(d.getFullYear() - y); return d.toISOString().slice(0, 10); };
 
+const cuisineText = (u) => (u.cuisines?.length ? u.cuisines : [u.cuisine || "any"]).map((c) => label(CUISINES, c)).join(", ");
+
 function formData(form) {
   const fd = new FormData(form); const o = {};
   for (const [k, v] of fd) { if (o[k] !== undefined) o[k] = [].concat(o[k], v); else o[k] = v; }
-  for (const k of ["conditions", "allergies"]) if (form.querySelector(`[name=${k}]`)) o[k] = [].concat(o[k] || []);
+  for (const k of ["conditions", "allergies", "cuisines"]) if (form.querySelector(`[name=${k}]`)) o[k] = [].concat(o[k] || []);
   return o;
 }
 function showErr(form, msg) { const e = $(".err", form); e.textContent = msg; e.classList.add("show"); e.scrollIntoView({ block: "center", behavior: "smooth" }); }
@@ -131,6 +133,7 @@ function pageHome() {
         <a class="btn btn-ghost" href="#/login">I already have an account</a>
       </div>
       <div class="trust"><span>Takes 2 minutes</span><span>5 diet types</span><span>Pregnancy-safe options</span></div>
+      <p class="bmi-jump"><button type="button" class="btn-text" id="toBmi">📏 Just want to check your BMI? Try the free calculator ↓</button></p>
     </div>
     <div class="plate" aria-hidden="true">
       <div class="plate-ring"></div><div class="plate-seg"></div>
@@ -138,6 +141,30 @@ function pageHome() {
       <div class="plate-tag t1"><i style="background:var(--lime)"></i>½ plate veggies</div>
       <div class="plate-tag t2"><i style="background:var(--sun)"></i>¼ whole grains</div>
       <div class="plate-tag t3"><i style="background:var(--tomato)"></i>¼ protein</div>
+    </div>
+  </div></section>
+
+  <section class="section bmi-sec" id="bmi"><div class="wrap">
+    <div class="bmi-card">
+      <div>
+        <span class="eyebrow">Free tool</span>
+        <h2>BMI calculator</h2>
+        <p class="hint">Body Mass Index compares your weight to your height. It's a quick first check — your full plan also looks at age, activity and goals.</p>
+        <form id="bmiForm" novalidate>
+          <div class="field"><span class="label">Height</span>
+            <div class="chips">${[["cm", "cm"], ["ft", "ft + in"]].map(([v, t]) => `<label class="chip"><input type="radio" name="hunit" value="${v}" ${v === "cm" ? "checked" : ""}><span>${t}</span></label>`).join("")}</div>
+            <div id="hcm" class="unit" style="margin-top:8px"><input id="bh" type="number" inputmode="decimal" min="100" max="230" step="0.1" placeholder="e.g. 165" aria-label="Height in cm"><span>cm</span></div>
+            <div id="hft" class="row2" style="margin-top:8px" hidden>
+              <div class="unit"><input id="bft" type="number" inputmode="numeric" min="3" max="7" placeholder="5" aria-label="Feet"><span>ft</span></div>
+              <div class="unit"><input id="bin" type="number" inputmode="decimal" min="0" max="11.9" step="0.5" placeholder="6" aria-label="Inches"><span>in</span></div>
+            </div></div>
+          <div class="field"><label for="bw">Weight</label><div class="unit"><input id="bw" type="number" inputmode="decimal" min="20" max="300" step="0.1" placeholder="e.g. 68"><span>kg</span></div></div>
+          <button class="btn btn-primary" type="submit">Calculate BMI</button>
+        </form>
+      </div>
+      <div id="bmiOut" class="bmi-out" aria-live="polite">
+        <div class="bmi-empty"><p class="w-big">?</p><p class="hint">Enter your height and weight to see your BMI.</p></div>
+      </div>
     </div>
   </div></section>
 
@@ -163,6 +190,47 @@ function pageHome() {
   <section class="section"><div class="wrap narrow">
     <div class="coach"><div class="avatar">💬</div><p><b>Coach says:</b> There's no "perfect diet" — there's the one you can stick to. That's why every chart here uses everyday Indian food you already like, in the right amounts.</p></div>
   </div></section>`;
+  wireBmi();
+}
+
+// ---------- free BMI calculator (landing page) ----------
+function wireBmi() {
+  const f = $("#bmiForm"), out = $("#bmiOut");
+  $("#toBmi").onclick = () => $("#bmi").scrollIntoView({ behavior: "smooth", block: "start" });
+  f.addEventListener("change", (e) => { if (e.target.name === "hunit") { $("#hcm").hidden = e.target.value !== "cm"; $("#hft").hidden = e.target.value === "cm"; } });
+  f.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const ft = f.querySelector("[name=hunit]:checked").value === "ft";
+    const h = ft ? (Number($("#bft").value) * 12 + (Number($("#bin").value) || 0)) * 2.54 : Number($("#bh").value);
+    const w = Number($("#bw").value);
+    if (!(h >= 100 && h <= 230) || !(w >= 20 && w <= 300)) {
+      out.innerHTML = `<div class="bmi-empty"><p class="w-big">!</p><p class="hint">Please enter a height between 100–230 cm (3'4"–7'6") and a weight between 20–300 kg.</p></div>`;
+      return;
+    }
+    const hm = h / 100, bmi = Math.round((w / (hm * hm)) * 10) / 10;
+    const cat = bmi < 18.5 ? "Underweight" : bmi < 25 ? "Healthy" : bmi < 30 ? "Overweight" : "Obese";
+    const lo = Math.round(18.5 * hm * hm * 10) / 10, hi = Math.round(24.9 * hm * hm * 10) / 10;
+    const pct = Math.min(100, Math.max(0, ((bmi - 12) / (40 - 12)) * 100));
+    const msg = {
+      Underweight: `You're below the healthy range. Gaining about ${Math.round((lo - w) * 10) / 10} kg would bring you to a healthy weight.`,
+      Healthy: "You're in the healthy range — great! A good diet keeps you here and builds strength.",
+      Overweight: `You're a little above the healthy range. Losing about ${Math.round((w - hi) * 10) / 10} kg would bring you into it.`,
+      Obese: `Your BMI is in the obese range. Losing about ${Math.round((w - hi) * 10) / 10} kg would bring you to a healthy weight — steady, safe steps work best.`,
+    }[cat];
+    try { sessionStorage.setItem("mmm_prefill", JSON.stringify({ height: Math.round(h * 10) / 10, weight: w })); } catch {}
+    out.innerHTML = `
+      <p class="label" style="margin:0">Your BMI</p>
+      <p class="bmi-num">${bmi}</p><span class="pill ${cat}">${cat}</span>
+      <div class="gauge"><i style="left:${pct}%"></i></div>
+      <div class="gauge-l"><span>Under</span><span>Healthy</span><span>Over</span><span>Obese</span></div>
+      <p class="bmi-msg">${msg}</p>
+      <p class="hint">Healthy weight for your height: <b>${lo}–${hi} kg</b></p>
+      <div class="bmi-cta">
+        <p><b>Want to know exactly what to eat?</b> Create a free account to get your daily calories, protein target and a 7-day Indian diet chart made for your body and goal.</p>
+        <div class="cta-row"><a class="btn btn-primary" href="#/register">Get my free diet chart →</a><a class="btn btn-ghost" href="#/login">Log in</a></div>
+      </div>`;
+    out.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
 }
 
 function basicsFields(u = {}, withAccount = true) {
@@ -187,11 +255,9 @@ function basicsFields(u = {}, withAccount = true) {
 }
 
 // ---------- calorie pace chart ----------
-const PACE_ROWS = {
-  lose: ["maintain", "mild_loss", "loss", "extreme_loss"],
-  gain: ["maintain", "mild_gain", "gain", "fast_gain"],
-  maintain: ["maintain"],
-};
+const PACE_ALL = ["maintain", "mild_loss", "loss", "extreme_loss", "mild_gain", "gain", "fast_gain"];
+const PACE_ROWS = { lose: PACE_ALL, gain: PACE_ALL, maintain: PACE_ALL };
+const goalOfPace = (k) => (/loss/.test(k) ? "lose" : /gain/.test(k) ? "gain" : "maintain");
 const PACE_DEFAULT = { lose: "loss", gain: "mild_gain", maintain: "maintain" };
 const fmtN = (n) => Number(n).toLocaleString("en-IN");
 const kgWeek = (kg) => (kg === 0 ? "" : `${Math.abs(kg)} kg/week`);
@@ -217,13 +283,13 @@ function paceChart(options, goal, selected, zigzag, gender) {
   const sel = byKey[selected];
   const z = sel && sel.kg < 0 ? zigzagDays(sel, gender) : null;
   return `<span class="label">How fast? <span class="hint">(daily calories for each pace)</span></span>
-    <div class="pace-chart">${rows.map((k) => { const o = byKey[k]; return `
+    <div class="pace-chart">${rows.map((k) => { const o = byKey[k]; return `${k === "mild_loss" ? `<p class="pace-group">⬇️ Lose weight</p>` : k === "mild_gain" ? `<p class="pace-group">⬆️ Gain weight</p>` : ""}
       <label class="pace-row ${o.allowed ? "" : "off"}">
         <input type="radio" name="pace" value="${o.key}" ${o.key === selected ? "checked" : ""} ${o.allowed ? "" : "disabled"}>
         <span class="pace-l"><b>${esc(o.label)}</b>${o.kg ? `<small>${kgWeek(o.kg)}</small>` : ""}${o.warn && o.allowed ? `<em class="warn">Short-term only</em>` : ""}${o.allowed ? "" : `<em>${esc(o.reason)}</em>`}</span>
         <span class="pace-r"><b>${fmtN(o.calories)}</b><small>${o.pct}%</small><span>Calories/day</span>${o.capped ? `<em>minimum safe level</em>` : ""}</span>
       </label>`; }).join("")}</div>
-    ${goal === "lose" && sel?.kg < 0 && z ? `<div class="zz-box">${chips("zigzag", [["yes", "🔀 Zigzag calorie cycling"]], zigzag ? "yes" : "")}
+    ${sel?.kg < 0 && z ? `<div class="zz-box">${chips("zigzag", [["yes", "🔀 Zigzag calorie cycling"]], zigzag ? "yes" : "")}
       <p class="hint">Eat less on weekdays and at maintenance on the weekend — same weekly calories, easier to stick to and helps avoid plateaus.</p>
       ${zigzag ? (z.blocked ? `<div class="callout">Zigzag would take your weekdays below the minimum safe calories, so it isn't available at this pace.</div>` : zigzagTable(z)) : ""}</div>` : ""}`;
 }
@@ -258,7 +324,13 @@ function wirePace(form, u = {}) {
     const n = e.target.name;
     if (["gender", "activity"].includes(n)) fetchOptions();
     else if (n === "goal") { box.dataset.pace = ""; draw(); }
-    else if (n === "pace" || n === "zigzag") { if (n === "pace") box.dataset.pace = e.target.value; draw(); }
+    else if (n === "pace" || n === "zigzag") {
+      if (n === "pace") {
+        box.dataset.pace = e.target.value;
+        const g = form.querySelector(`[name=goal][value=${goalOfPace(e.target.value)}]`); if (g) g.checked = true;
+      }
+      draw();
+    }
   });
   fetchOptions();
 }
@@ -284,7 +356,9 @@ function pageRegister() {
       </form>
       <p class="switch">Already registered? <a href="#/login">Log in</a></p>
     </div></div></div>`;
-  const f = $("#f"); wirePace(f);
+  const f = $("#f");
+  try { const pre = JSON.parse(sessionStorage.getItem("mmm_prefill") || "null"); if (pre) { $("#height").value = pre.height; $("#weight").value = pre.weight; } } catch {}
+  wirePace(f);
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     const d = paceData(f, formData(f));
@@ -350,7 +424,7 @@ function detailsFields(u) {
     <div class="field"><span class="label">Any health conditions? <span class="hint">(select all that apply)</span></span>${chips("conditions", CONDITIONS.filter(([k]) => k !== "menopause" || fem), u.conditions)}</div>
     <div class="field"><span class="label">Do you take regular medicines?</span>${chips("medicines", [["no", "No"], ["yes", "Yes"]], u.medicines ? "yes" : "no", "radio")}</div>
     <div class="field"><span class="label">Food allergies / intolerances</span>${chips("allergies", ALLERGIES, u.allergies)}</div>
-    <div class="field"><span class="label">Favourite cuisine</span>${chips("cuisine", CUISINES, u.cuisine || "any", "radio")}</div>
+    <div class="field"><span class="label">Favourite cuisine <span class="hint">(select all you like)</span></span>${chips("cuisines", CUISINES, u.cuisines?.length ? u.cuisines : [u.cuisine || "any"])}</div>
     <div class="field"><span class="label">Meals per day</span>${chips("mealsPerDay", [["3", "3 meals"], ["4", "4 meals"], ["5", "5 meals"], ["6", "6 meals"]], String(u.mealsPerDay || 5), "radio")}</div>`;
 }
 
@@ -364,7 +438,15 @@ function navyBodyFat(gender, height, neck, waist, hip) {
 }
 
 function wireDetails(form) {
-  form.addEventListener("change", (e) => { if (e.target.name === "pregnancy") $("#tri", form).hidden = e.target.value !== "pregnant"; });
+  form.addEventListener("change", (e) => {
+    if (e.target.name === "pregnancy") $("#tri", form).hidden = e.target.value !== "pregnant";
+    if (e.target.name === "cuisines") { // "Mix it up" and specific cuisines exclude each other
+      const boxes = [...form.querySelectorAll("[name=cuisines]")], any = boxes.find((b) => b.value === "any");
+      if (e.target.value === "any" && e.target.checked) boxes.forEach((b) => { if (b !== any) b.checked = false; });
+      else if (e.target.checked) any.checked = false;
+      if (!boxes.some((b) => b.checked)) any.checked = true;
+    }
+  });
   // estimator (re-wired with event delegation so it survives re-renders on the profile page)
   let est = null;
   form.addEventListener("click", (e) => {
@@ -676,7 +758,7 @@ function pageDashboard() {
     </div>
     <div class="profile-strip">
       <span>${me.gender === "male" ? "👨 Male" : "👩 Female"} · ${esc(me.age)} yrs</span><span>${esc(me.height)} cm · ${esc(me.weight)} kg</span>
-      <span>${esc(label(DIETS, me.dietType))}</span><span>${esc(label(CUISINES, me.cuisine || "any"))}</span>
+      <span>${esc(label(DIETS, me.dietType))}</span><span>${esc(cuisineText(me))}</span>
       ${extra.map((x) => `<span>${esc(x)}</span>`).join("")}
     </div>
     ${needsMore ? `<div class="note no-print">👉 <a href="#/${!me.detailsCompleted ? "details" : "lifestyle"}">Answer a few more questions</a> (health, routine, food likes, fasting) to make this plan fit you better.</div>` : ""}
@@ -893,7 +975,7 @@ function pageOverview() {
         <div class="row-head"><h3>👤 My details</h3><a href="#/profile">Edit →</a></div>
         <dl class="kv">
           <dt>Body</dt><dd>${me.gender === "male" ? "Male" : "Female"} · ${esc(me.age)} yrs · ${esc(me.height)} cm · ${esc(me.weight)} kg</dd>
-          <dt>Diet</dt><dd>${esc(label(DIETS, me.dietType))} · ${esc(label(CUISINES, me.cuisine || "any"))}</dd>
+          <dt>Diet</dt><dd>${esc(label(DIETS, me.dietType))} · ${esc(cuisineText(me))}</dd>
           <dt>Plan</dt><dd>${esc(T.paceLabel || goalTxt)}${T.zigzag ? " · zigzag" : ""}</dd>
           <dt>Workout</dt><dd>${me.workoutTime && me.workoutTime !== "none" ? `${esc(label(WORKOUT_TIMES, me.workoutTime))} · ${esc(label(WORKOUT_TYPES, me.workoutType || "gym"))}` : "None"}</dd>
           ${(me.conditions || []).length ? `<dt>Health</dt><dd>${me.conditions.map((x) => esc(label(CONDITIONS, x))).join(", ")}</dd>` : ""}
