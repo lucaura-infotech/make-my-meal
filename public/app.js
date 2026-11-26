@@ -13,9 +13,18 @@ const store = {
 let token = store.get("mmm_token");
 let me = null;
 
-async function api(path, { method = "GET", body } = {}) {
+const session = {
+  get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { sessionStorage.setItem(k, v); } catch {} },
+  del: (k) => { try { sessionStorage.removeItem(k); } catch {} },
+};
+// admin token lives in sessionStorage only: it disappears when the tab is closed
+const adminSession = { get token() { return session.get("mmm_admin"); }, set token(v) { v ? session.set("mmm_admin", v) : session.del("mmm_admin"); } };
+
+async function api(path, { method = "GET", body, admin = false } = {}) {
   const headers = { "Content-Type": "application/json" };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const t = admin ? adminSession.token : token;
+  if (t) headers.Authorization = `Bearer ${t}`;
   if (window.MMM_LOCAL_API) { // demo build: backend runs in the browser
     const out = await window.MMM_LOCAL_API(method, `/api${path}`, body, headers);
     if (out.status >= 400) throw Object.assign(new Error(out.body.error), { status: out.status });
@@ -392,6 +401,12 @@ function pageDashboard() {
 const routes = { "/": pageHome, "/register": pageRegister, "/login": pageLogin, "/details": pageDetails, "/dashboard": pageDashboard, "/profile": pageProfile };
 async function route() {
   const path = location.hash.replace(/^#/, "") || "/";
+  document.body.classList.toggle("is-admin", path.startsWith("/admin"));
+  if (path.startsWith("/admin") && window.MMM_ADMIN) { // admin panel (admin.js)
+    await window.MMM_ADMIN(path);
+    window.scrollTo(0, 0);
+    return app.focus({ preventScroll: true });
+  }
   if (token && !me) {
     try { me = (await api("/me")).user; } catch { token = null; store.del("mmm_token"); }
   }
@@ -400,5 +415,7 @@ async function route() {
   window.scrollTo(0, 0);
   app.focus({ preventScroll: true });
 }
+window.MMM = { api, app, $, esc, toast, label, adminSession, DIETS, GOALS, ACTIVITY, CONDITIONS, ALLERGIES, CUISINES };
 window.addEventListener("hashchange", route);
-route();
+// wait for admin.js (loaded after this file) before the first render
+if (document.readyState === "complete") route(); else document.addEventListener("DOMContentLoaded", route);

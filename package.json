@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node scripts/test-api.mjs",
+    "test": "node scripts/test-api.mjs && node scripts/test-security.mjs",
     "build:demo": "node scripts/build-demo.mjs"
   },
   "dependencies": {
