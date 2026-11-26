@@ -41,7 +41,7 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2600);
 }
 function setSession(t, user) { token = t; me = user; store.set("mmm_token", t); }
-function logout() { token = null; me = null; store.del("mmm_token"); location.hash = "#/"; toast("Logged out. See you at the next meal!"); }
+function logout() { token = null; me = null; store.del("mmm_token"); if (location.hash === "#/" || !location.hash) route(); else location.hash = "#/"; toast("Logged out. See you at the next meal!"); }
 
 // ---------- option lists ----------
 const DIETS = [
@@ -93,14 +93,24 @@ async function submitting(form, fn) {
 
 // ---------- nav ----------
 function renderNav() {
+  const here = location.hash.replace(/^#/, "") || "/";
+  const on = (p) => (here === p || (p !== "/" && here.startsWith(p)) ? "on" : "");
   $("#nav").innerHTML = me
-    ? `<a class="btn-text hide-sm" href="#/dashboard">My chart</a><a class="btn-text hide-sm" href="#/profile">Profile</a><button class="btn btn-ghost btn-sm" id="logout">Log out</button>`
+    ? `<a class="btn-text hide-sm ${on("/")}" href="#/">Home</a><a class="btn-text hide-sm ${on("/dashboard")}" href="#/dashboard">My chart</a><a class="btn-text hide-sm ${on("/profile")}" href="#/profile">Profile</a><button class="btn btn-ghost btn-sm" id="logout">Log out</button>`
     : `<a class="btn-text" href="#/login">Log in</a><a class="btn btn-primary btn-sm" href="#/register">Get started</a>`;
   $("#logout")?.addEventListener("click", logout);
+  // phone: app-style bottom tabs when logged in
+  let bar = $("#tabbar");
+  if (!me) { bar?.remove(); document.body.classList.remove("has-tabbar"); return; }
+  if (!bar) { bar = document.createElement("nav"); bar.id = "tabbar"; bar.setAttribute("aria-label", "Main"); document.body.append(bar); }
+  document.body.classList.add("has-tabbar");
+  bar.innerHTML = [["/", "🏠", "Home"], ["/dashboard", "📅", "My chart"], ["/dashboard/grocery", "🛒", "Grocery"], ["/profile", "👤", "Profile"]]
+    .map(([p, i, t]) => `<a href="#${p}" class="${here === p ? "on" : ""}"><span>${i}</span>${t}</a>`).join("");
 }
 
 // ---------- pages ----------
 function pageHome() {
+  if (me) return pageOverview();
   app.innerHTML = `
   <section class="hero"><div class="wrap hero-grid">
     <div>
@@ -252,7 +262,7 @@ function paceData(form, d) {
 }
 
 function pageRegister() {
-  if (me) return (location.hash = "#/dashboard");
+  if (me) return (location.hash = "#/");
   app.innerHTML = `<div class="form-shell"><div class="wrap narrow">
     <div class="panel reveal">
       <div class="progress"><i class="on"></i><i></i><i></i></div>
@@ -282,7 +292,7 @@ function pageRegister() {
 }
 
 function pageLogin() {
-  if (me) return (location.hash = "#/dashboard");
+  if (me) return (location.hash = "#/");
   app.innerHTML = `<div class="form-shell"><div class="wrap" style="max-width:460px">
     <div class="panel reveal">
       <h2>Welcome back</h2><p class="hint">Log in to see your diet chart.</p>
@@ -299,7 +309,7 @@ function pageLogin() {
     submitting(f, async () => {
       const r = await api("/login", { method: "POST", body: formData(f) });
       setSession(r.token, r.user); renderNav();
-      location.hash = !r.user.detailsCompleted ? "#/details" : "#/dashboard";
+      location.hash = !r.user.detailsCompleted ? "#/details" : "#/";
     });
   });
 }
@@ -754,8 +764,132 @@ function pageDashboard() {
   };
 }
 
+// ---------- logged-in home: overview widgets ----------
+const toMin = (t) => { const m = /^(\d+):(\d+) (AM|PM)$/.exec(t || ""); if (!m) return 0; let h = +m[1] % 12; if (m[3] === "PM") h += 12; return h * 60 + +m[2]; };
+function ring(value, max, label, sub, color = "var(--leaf-2)") {
+  const pct = Math.max(0, Math.min(1, max ? value / max : 0)), r = 42, c = 2 * Math.PI * r;
+  return `<div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${r}" class="ring-bg"/><circle cx="50" cy="50" r="${r}" class="ring-fg" style="stroke:${color};stroke-dasharray:${(c * pct).toFixed(1)} ${c.toFixed(1)}"/></svg>
+    <div class="ring-c"><b>${label}</b><small>${sub}</small></div></div>`;
+}
+
+function pageOverview() {
+  const { plan } = me; const T = plan.targets;
+  const now = new Date();
+  const di = (now.getDay() + 6) % 7, today = plan.days[di];
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const next = today.meals.find((m) => toMin(m.time) >= nowMin - 30) || plan.days[(di + 1) % 7].meals[0];
+  const nextIsTomorrow = !today.meals.includes(next);
+  const hour = now.getHours();
+  const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const c = (me.checkins || {})[localDate()] || {};
+  const water = c.w || 0, goalW = T.waterGlasses, st = streak(me.checkins);
+  const ws = me.weights || [], start = ws[0]?.kg ?? me.weight, change = Math.round((me.weight - start) * 10) / 10, tg = T.target;
+  const dayTarget = today.calories || T.calories;
+  const eatenSoFar = today.meals.filter((m) => toMin(m.time) + 30 <= nowMin).reduce((t, m) => t + m.k, 0);
+  const tip = plan.tips.length ? plan.tips[(now.getDate() + now.getMonth() * 31) % plan.tips.length] : "";
+  const pct = Math.min(100, Math.max(0, ((T.bmi - 12) / (40 - 12)) * 100));
+  const goalTxt = { lose: "Fat loss", maintain: "Maintenance", gain: "Muscle gain" }[T.effectiveGoal];
+
+  app.innerHTML = `<div class="dash home"><div class="wrap">
+    <div class="dash-head"><div>
+      <p class="hello-date">${now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
+      <h2>${hello}, ${esc(me.name.split(" ")[0])} 👋</h2>
+      <p>${goalTxt} · ${esc(T.paceLabel || "")} · ${fmtN(T.calories)} kcal/day</p></div>
+      <div class="actions"><a class="btn btn-primary btn-sm" href="#/dashboard">📅 Full 7-day chart</a></div>
+    </div>
+    ${!me.detailsCompleted || !me.wakeTime ? `<div class="note">👉 <a href="#/${!me.detailsCompleted ? "details" : "lifestyle"}">Answer a few more questions</a> (health, routine, food likes, fasting) to make this plan fit you better.</div>` : ""}
+
+    <div class="widgets">
+      <div class="w w-cal">
+        <h3>🔥 Today's calories</h3>
+        ${ring(eatenSoFar, dayTarget, fmtN(dayTarget), "kcal target")}
+        <p class="w-sub">${eatenSoFar ? `≈ ${fmtN(eatenSoFar)} kcal of meals scheduled so far` : "Your first meal is coming up"}${today.kind ? ` · ${today.kind === "high" ? "⬆️ Higher day" : "⬇️ Lower day"}` : ""}</p>
+      </div>
+
+      <div class="w w-water">
+        <h3>💧 Water</h3>
+        ${ring(water, goalW, `${water}/${goalW}`, "glasses", "var(--sky)")}
+        <div class="w-btns"><button type="button" class="btn btn-ghost btn-sm" id="wMinus" ${water ? "" : "disabled"} aria-label="Remove a glass">−</button><button type="button" class="btn btn-primary btn-sm" id="wPlus">+ 1 glass</button></div>
+      </div>
+
+      <div class="w w-next">
+        <h3>🍽️ ${nextIsTomorrow ? "Tomorrow first" : "Next meal"}</h3>
+        <p class="w-time">${esc(next.time)} · ${esc(next.label)}</p>
+        <p class="w-meal">${esc(next.name)}</p>
+        <p class="w-sub">${next.k} kcal · P ${next.p}g · C ${next.c}g · F ${next.f}g${next.portion !== 1 ? ` · ${next.portion}× serving` : ""}</p>
+        <details class="w-recipe"><summary>📖 Recipe</summary><p><b>You'll need:</b> ${esc(next.ingredients.join(", "))}</p><p>${esc(next.recipe)}</p></details>
+      </div>
+
+      <div class="w w-streak">
+        <h3>✅ Daily check-in</h3>
+        <p class="w-big">${st ? `🔥 ${st}` : "🌱"}</p><p class="w-sub">${st ? `${st}-day streak` : "Start your streak today"}</p>
+        <p class="label">Did you follow today's plan?</p>
+        <div class="seg" id="followed">${[["yes", "💪 Yes"], ["partly", "👍 Partly"], ["no", "😅 Not today"]].map(([v, t]) => `<button type="button" data-v="${v}" class="${c.f === v ? "on" : ""}">${t}</button>`).join("")}</div>
+      </div>
+
+      <div class="w w-weight">
+        <div class="row-head"><h3>⚖️ Weight</h3><a href="#/dashboard">Log weight →</a></div>
+        <div class="prog-nums"><div><small>Started</small><b>${start} kg</b></div><div><small>Now</small><b>${me.weight} kg</b></div><div><small>Change</small><b class="${change < 0 ? "down" : change > 0 ? "up" : ""}">${change > 0 ? "+" : ""}${change} kg</b></div></div>
+        ${sparkline(ws, tg?.target)}
+        <p class="w-sub">${tg?.reached ? `🎉 Target ${tg.target} kg reached!` : tg ? `Target ${tg.target} kg → ${niceDate(tg.eta)}` : `<a href="#/profile">Set a target weight</a> to see your finish date.`}</p>
+      </div>
+
+      <div class="w w-bmi">
+        <h3>📏 BMI</h3>
+        <p class="w-big">${T.bmi}</p><span class="pill ${T.bmiCategory}">${T.bmiCategory}</span>
+        <div class="gauge"><i style="left:${pct}%"></i></div>
+        <p class="w-sub">Healthy weight for you: ${T.idealMin}–${T.idealMax} kg</p>
+      </div>
+
+      <div class="w w-macros">
+        <h3>🥗 Daily macros</h3>
+        ${[["Protein", T.protein, "var(--tomato)"], ["Carbs", T.carbs, "var(--sun)"], ["Fat", T.fat, "var(--sky)"]].map(([n, g, col]) => {
+          const tot = T.protein * 4 + T.carbs * 4 + T.fat * 9, kc = n === "Fat" ? g * 9 : g * 4;
+          return `<div class="hbar"><span class="hbar-l">${n}</span><span class="hbar-t"><i style="width:${Math.round((kc / tot) * 100)}%;background:${col}"></i></span><span class="hbar-v">${g}g</span></div>`; }).join("")}
+        <p class="w-sub">Fibre: ${T.fiber}g+ · Water: ${T.water} L</p>
+      </div>
+
+      <div class="w w-profile">
+        <div class="row-head"><h3>👤 My details</h3><a href="#/profile">Edit →</a></div>
+        <dl class="kv">
+          <dt>Body</dt><dd>${me.gender === "male" ? "Male" : "Female"} · ${esc(me.age)} yrs · ${esc(me.height)} cm · ${esc(me.weight)} kg</dd>
+          <dt>Diet</dt><dd>${esc(label(DIETS, me.dietType))} · ${esc(label(CUISINES, me.cuisine || "any"))}</dd>
+          <dt>Plan</dt><dd>${esc(T.paceLabel || goalTxt)}${T.zigzag ? " · zigzag" : ""}</dd>
+          <dt>Workout</dt><dd>${me.workoutTime && me.workoutTime !== "none" ? `${esc(label(WORKOUT_TIMES, me.workoutTime))} · ${esc(label(WORKOUT_TYPES, me.workoutType || "gym"))}` : "None"}</dd>
+          ${(me.conditions || []).length ? `<dt>Health</dt><dd>${me.conditions.map((x) => esc(label(CONDITIONS, x))).join(", ")}</dd>` : ""}
+          ${me.fasting && me.fasting !== "none" ? `<dt>Fasting</dt><dd>${esc(label(FASTING, me.fasting))}</dd>` : ""}
+        </dl>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <div class="row-head"><h3>📅 Today · ${esc(today.day)}</h3><a href="#/dashboard">Swap or see recipes →</a></div>
+      <ul class="today">${today.meals.map((m) => { const past = toMin(m.time) + 30 <= nowMin, isNext = m === next; return `
+        <li class="${past ? "past" : ""} ${isNext ? "next" : ""}"><span class="t">${esc(m.time)}</span><span class="n"><b>${esc(m.label)}</b>${esc(m.name)}</span><span class="k">${m.k}</span></li>`; }).join("")}</ul>
+      <p class="w-sub">≈ ${fmtN(today.total.k)} kcal planned today${plan.tea ? ` (incl. ${plan.tea.kcal} from tea)` : ""}</p>
+    </div>
+
+    ${tip ? `<div class="coach" style="margin-top:14px"><div class="avatar">💬</div><p><b>Coach's tip of the day:</b> ${esc(tip)}</p></div>` : ""}
+
+    <div class="quick">
+      <a href="#/dashboard"><span>📅</span>7-day chart</a>
+      <a href="#/dashboard/grocery"><span>🛒</span>Grocery list</a>
+      <a href="#/profile"><span>✏️</span>Edit details</a>
+      <a href="https://wa.me/?text=${encodeURIComponent(dayText(today))}" target="_blank" rel="noopener"><span>📲</span>Share today</a>
+    </div>
+  </div></div>`;
+
+  const save = async (body, msg) => {
+    try { me = (await api("/checkin", { method: "POST", body: { date: localDate(), ...body } })).user; const y = window.scrollY; pageOverview(); window.scrollTo(0, y); if (msg) toast(msg); }
+    catch (err) { toast(err.message); }
+  };
+  $("#wPlus").onclick = () => save({ water: Math.min(30, water + 1) }, water + 1 === goalW ? "Water goal done 💧" : "");
+  $("#wMinus").onclick = () => save({ water: Math.max(0, water - 1) });
+  $("#followed").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) save({ followed: b.dataset.v }, { yes: "Great work! 💪", partly: "Every bit counts 👍", no: "Tomorrow's a new day 🌱" }[b.dataset.v]); });
+}
+
 // ---------- router ----------
-const routes = { "/": pageHome, "/register": pageRegister, "/login": pageLogin, "/details": pageDetails, "/lifestyle": pageLifestyle, "/dashboard": pageDashboard, "/profile": pageProfile };
+const routes = { "/dashboard/grocery": () => { pageDashboard(); requestAnimationFrame(() => $("#grocery")?.scrollIntoView({ block: "start" })); }, "/": pageHome, "/register": pageRegister, "/login": pageLogin, "/details": pageDetails, "/lifestyle": pageLifestyle, "/dashboard": pageDashboard, "/profile": pageProfile };
 async function route() {
   const path = location.hash.replace(/^#/, "") || "/";
   // admin lives at /admin on the real site (#admin inside the single-file test build); nothing links to it
