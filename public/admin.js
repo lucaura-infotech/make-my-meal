@@ -1,7 +1,7 @@
 // Make My Meal — admin panel. Live site: /admin, /admin/users, /admin/user/<email>, /admin/activity, /admin/settings
 // (single-file test build uses #admin, #admin/users … instead). Nothing on the public site links here.
 // Every value that came from users is escaped with esc() before it touches innerHTML.
-const { api, app, $, esc, toast, label, adminSession, DIETS, GOALS, CONDITIONS, ALLERGIES, CUISINES } = window.MMM;
+const { api, app, $, esc, toast, label, adminSession, DIETS, GOALS, CONDITIONS, ALLERGIES, CUISINES, WORKOUT_TIMES, WORKOUT_TYPES, DISLIKES, BUDGETS, PLACES, FASTING } = window.MMM;
 
 const EVENTS = {
   register: ["🆕", "Registered"], login: ["🔓", "Logged in"], login_failed: ["⚠️", "Failed login"],
@@ -10,6 +10,7 @@ const EVENTS = {
   admin_login: ["🛡️", "Admin logged in"], admin_login_failed: ["🚨", "Admin login failed"],
   admin_login_blocked: ["⛔", "Admin login blocked"], admin_setup: ["🛡️", "Admin account created"],
   admin_setup_failed: ["🚨", "Admin setup failed"], admin_password_changed: ["🔑", "Admin password changed"],
+  weigh_in: ["⚖️", "Logged weight"], checkin: ["✅", "Daily check-in"], meal_swap: ["🔁", "Swapped a meal"], reminders_update: ["🔔", "Changed reminders"],
 };
 const DEMO = !!window.MMM_LOCAL_API;
 const href = (sub = "") => (DEMO ? `#admin${sub ? "/" + sub : ""}` : `/admin${sub ? "/" + sub : ""}`);
@@ -135,6 +136,12 @@ async function pageOverview() {
       <div class="stat"><div class="k">Completed details</div><div class="v">${pct(T.detailsCompleted)}<small>%</small></div><div class="s">${T.detailsCompleted} of ${n} users</div></div>
       <div class="stat"><div class="k">Average BMI</div><div class="v">${T.avgBmi ?? "—"}</div><div class="s">🤰 ${T.pregnant} pregnant · 🤱 ${T.breastfeeding} breastfeeding</div></div>
     </div>
+    <div class="stats">
+      <div class="stat"><div class="k">Check-ins (7 days)</div><div class="v">${T.checkins7}</div><div class="s">daily "did you follow" answers</div></div>
+      <div class="stat"><div class="k">Weigh-ins (7 days)</div><div class="v">${T.weighIns7}</div><div class="s">${T.withTarget} users set a target</div></div>
+      <div class="stat"><div class="k">Reminder opt-ins</div><div class="v">${T.reminders}</div><div class="s">email or WhatsApp</div></div>
+      <div class="stat"><div class="k">Failed logins (7 days)</div><div class="v">${T.failedLogins7}</div><div class="s"><a href="${href("activity")}" data-nav>see activity</a></div></div>
+    </div>
     ${T.failedLogins7 >= 10 ? `<div class="note">🚨 ${T.failedLogins7} failed logins in the last 7 days — <a href="${href("activity")}" data-nav>check activity</a>.</div>` : ""}
     <div class="chart-wrap"><h3>New sign-ups · last 30 days</h3>
       <div class="vbars" role="img" aria-label="Sign-ups per day for the last 30 days">${s.signups.map((d) => `
@@ -147,6 +154,10 @@ async function pageOverview() {
       <div class="chart-wrap"><h3>Gender</h3>${bars(s.byGender, { male: "Male", female: "Female" }, n)}</div>
       <div class="chart-wrap"><h3>Health conditions</h3>${bars(s.byConditions, s.labels.conditions, n)}</div>
       <div class="chart-wrap"><h3>Cuisine</h3>${bars(s.byCuisine, s.labels.cuisine, n)}</div>
+      <div class="chart-wrap"><h3>Workout time</h3>${bars(s.byWorkout, s.labels.workout, n)}</div>
+      <div class="chart-wrap"><h3>Fasting</h3>${bars(s.byFasting, s.labels.fasting, n)}</div>
+      <div class="chart-wrap"><h3>Budget</h3>${bars(s.byBudget, s.labels.budget, n)}</div>
+      <div class="chart-wrap"><h3>Where they eat</h3>${bars(s.byPlace, s.labels.place, n)}</div>
     </div>
     <div class="chart-wrap"><div class="row-head"><h3>Latest activity</h3><a href="${href("activity")}" data-nav>See all →</a></div>${eventList(act.events)}</div>`);
 }
@@ -229,6 +240,21 @@ async function pageUser(email) {
         ["Protein", `${esc(T.protein)} g`], ["Carbs", `${esc(T.carbs)} g`], ["Fat", `${esc(T.fat)} g`], ["Water", `${esc(T.water)} L`],
         ["Plan type", esc({ lose: "Fat loss", maintain: "Maintenance", gain: "Muscle gain" }[T.effectiveGoal] || "—")]])}
         ${(T.notes || []).map((x) => `<div class="note">⚠️ ${esc(x)}</div>`).join("")}</div>
+      <div class="chart-wrap"><h3>Routine & lifestyle</h3>${kv([
+        ["Target", u.targetWeight ? `${esc(u.targetWeight)} kg${u.targetDate ? ` by ${esc(fmtDate(u.targetDate))}` : ""}${T.target?.eta ? ` <span class="hint">(healthy ETA ${esc(fmtDate(T.target.eta))})</span>` : ""}` : "Not set"],
+        ["Workout", u.workoutTime && u.workoutTime !== "none" ? `${esc(label(WORKOUT_TIMES, u.workoutTime))} · ${esc(label(WORKOUT_TYPES, u.workoutType || "gym"))}` : "None"],
+        ["Day", `${esc(u.wakeTime || "07:00")} – ${esc(u.sleepTime || "23:00")}${u.nightShift ? " · night shift" : ""}`],
+        ["Dislikes", [...(u.dislikes || []).map((d) => esc(label(DISLIKES, d))), u.dislikeOther ? esc(u.dislikeOther) : ""].filter(Boolean).join(", ") || "None"],
+        ["Budget", esc(label(BUDGETS, u.budget || "medium"))], ["Eats at", esc(label(PLACES, u.eatingPlace || "home"))],
+        ["Tea/coffee", u.teaCups ? `${esc(u.teaCups)} cups · ${esc(u.teaSugar || 0)} tsp sugar (${esc(T.teaKcal)} kcal)` : "None"],
+        ["Fasting", esc(label(FASTING, u.fasting || "none"))], ["Medicines", u.medicines ? "Yes" : "No"],
+        ["Water now", u.waterNow != null ? `${esc(u.waterNow)} glasses` : "—"], ["Sleep", u.sleepHours ? `${esc(u.sleepHours)} h` : "—"],
+        ["Smoking", u.smoking === "yes" ? "Yes" : "No"], ["Alcohol", esc({ none: "Never", occasional: "Sometimes", regular: "Weekly+" }[u.alcohol || "none"])],
+        ["Reminders", u.reminders?.channel && u.reminders.channel !== "none" ? `${esc(u.reminders.channel)}${u.reminders.phone ? ` (${esc(u.reminders.phone)})` : ""} at ${esc(u.reminders.time)}` : "Off"]])}</div>
+      <div class="chart-wrap"><h3>Weight & check-ins</h3>${kv([
+        ["Weigh-ins", (u.weights || []).length ? (u.weights || []).slice(-8).map((w) => `${esc(fmtDate(w.date))}: <b>${esc(w.kg)} kg</b>`).join("<br>") : "None yet"],
+        ["Check-ins", (() => { const c = Object.entries(u.checkins || {}).filter(([, v]) => v.f); if (!c.length) return "None yet"; const y = c.filter(([, v]) => v.f === "yes").length, pa = c.filter(([, v]) => v.f === "partly").length; return `${c.length} days · ${y} followed fully, ${pa} partly`; })()],
+        ["Meal swaps", esc(Object.keys(u.swaps || {}).length)]])}</div>
       <div class="chart-wrap"><h3>Account</h3>${kv([
         ["Joined", esc(fmt(u.createdAt))], ["Last login", `${esc(fmt(u.lastLoginAt))} (${esc(ago(u.lastLoginAt))})`], ["Total logins", esc(u.loginCount)],
         ["Profile updated", esc(fmt(u.updatedAt))], ["Status", u.locked ? "🔒 Locked (too many wrong passwords)" : "✅ Active"]])}</div>

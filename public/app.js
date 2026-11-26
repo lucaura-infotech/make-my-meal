@@ -59,7 +59,16 @@ const ACTIVITY = [
   ["active", "Very active — 6–7 workouts/week"],
   ["athlete", "Athlete / physical job"],
 ];
-const CONDITIONS = [["diabetes", "Diabetes / pre-diabetes"], ["bp", "High BP"], ["thyroid", "Thyroid"], ["pcos", "PCOS / PCOD"], ["cholesterol", "High cholesterol"]];
+const CONDITIONS = [
+  ["diabetes", "Diabetes / pre-diabetes"], ["bp", "High BP"], ["thyroid", "Thyroid"], ["pcos", "PCOS / PCOD"], ["cholesterol", "High cholesterol"],
+  ["acidity", "Acidity / IBS"], ["fattyliver", "Fatty liver"], ["uricacid", "High uric acid / gout"], ["anaemia", "Anaemia (low iron)"], ["kidney", "Kidney problem"], ["menopause", "Menopause"],
+];
+const WORKOUT_TIMES = [["none", "🛋️", "I don't work out"], ["morning", "🌅", "Morning"], ["evening", "🌇", "Evening"], ["night", "🌙", "Night"]];
+const WORKOUT_TYPES = [["gym", "Gym / weights"], ["cardio", "Walking / running"], ["yoga", "Yoga"], ["sports", "Sports"]];
+const DISLIKES = [["paneer", "Paneer"], ["eggs", "Eggs"], ["chicken", "Chicken"], ["fish", "Fish"], ["tofu", "Tofu"], ["soya", "Soya"], ["oats", "Oats"], ["curd", "Curd / raita"], ["milk", "Milk"], ["bhindi", "Bhindi"], ["lauki", "Lauki"], ["cabbage", "Cabbage"], ["palak", "Spinach"], ["rajma", "Rajma"], ["chole", "Chole"], ["peanuts", "Peanuts"], ["quinoa", "Quinoa"], ["banana", "Banana"], ["dates", "Dates"], ["coconut", "Coconut"], ["sprouts", "Sprouts"], ["besan", "Besan"]];
+const BUDGETS = [["low", "💰", "Low", "Simple, affordable foods"], ["medium", "💰💰", "Medium", "Everyday mix"], ["high", "💰💰💰", "No limit", "Include quinoa, nuts, berries"]];
+const PLACES = [["home", "🏠", "Home-cooked"], ["tiffin", "🍱", "Office tiffin"], ["hostel", "🏫", "Hostel / PG mess"], ["eatout", "🍽️", "Mostly eating out"]];
+const FASTING = [["none", "No fasting"], ["navratri", "Navratri"], ["ekadashi", "Ekadashi"], ["jain", "Jain tithi / upvas"], ["ramzan", "Ramzan (roza)"], ["if16", "Intermittent fasting 16:8"]];
 const ALLERGIES = [["dairy", "Lactose / dairy"], ["gluten", "Gluten"], ["nuts", "Nuts / peanuts"], ["soy", "Soy"]];
 const CUISINES = [["any", "Mix it up"], ["north", "North Indian"], ["south", "South Indian"], ["guj", "Gujarati"], ["cont", "Continental"]];
 const label = (list, v) => { const x = list.find((i) => i[0] === v); return x ? (x.length >= 3 ? x[2] : x[1]) : v; };
@@ -163,7 +172,7 @@ function pageRegister() {
     <div class="panel reveal">
       <div class="progress"><i class="on"></i><i></i><i></i></div>
       <h2>Let's build your plan</h2>
-      <p class="hint">Step 1 of 2 — the basics. Be honest with the numbers, coach can't help what he can't see 😉</p>
+      <p class="hint">Step 1 of 3 — the basics. Be honest with the numbers, coach can't help what he can't see 😉</p>
       <form id="f" novalidate>
         <div class="err"></div>
         ${basicsFields()}
@@ -205,7 +214,7 @@ function pageLogin() {
     submitting(f, async () => {
       const r = await api("/login", { method: "POST", body: formData(f) });
       setSession(r.token, r.user); renderNav();
-      location.hash = r.user.detailsCompleted ? "#/dashboard" : "#/details";
+      location.hash = !r.user.detailsCompleted ? "#/details" : "#/dashboard";
     });
   });
 }
@@ -231,7 +240,8 @@ function detailsFields(u) {
         </div>
         <div class="est-result"><span id="estOut">Enter your measurements</span><button type="button" class="btn btn-lime btn-sm" id="estUse" disabled>Use this</button></div>
       </div></div>
-    <div class="field"><span class="label">Any health conditions? <span class="hint">(select all that apply)</span></span>${chips("conditions", CONDITIONS, u.conditions)}</div>
+    <div class="field"><span class="label">Any health conditions? <span class="hint">(select all that apply)</span></span>${chips("conditions", CONDITIONS.filter(([k]) => k !== "menopause" || fem), u.conditions)}</div>
+    <div class="field"><span class="label">Do you take regular medicines?</span>${chips("medicines", [["no", "No"], ["yes", "Yes"]], u.medicines ? "yes" : "no", "radio")}</div>
     <div class="field"><span class="label">Food allergies / intolerances</span>${chips("allergies", ALLERGIES, u.allergies)}</div>
     <div class="field"><span class="label">Favourite cuisine</span>${chips("cuisine", CUISINES, u.cuisine || "any", "radio")}</div>
     <div class="field"><span class="label">Meals per day</span>${chips("mealsPerDay", [["3", "3 meals"], ["4", "4 meals"], ["5", "5 meals"], ["6", "6 meals"]], String(u.mealsPerDay || 5), "radio")}</div>`;
@@ -276,24 +286,99 @@ function wireDetails(form) {
   });
 }
 
+function lifestyleFields(u) {
+  const t = u.plan?.targets;
+  const wt = u.workoutTime || "none";
+  const minDate = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  return `
+    <h3 class="sec-title">🎯 Your target</h3>
+    <div class="row2">
+      <div class="field"><label for="targetWeight">Target weight <span class="hint">(optional)</span></label><div class="unit"><input id="targetWeight" name="targetWeight" type="number" inputmode="decimal" min="30" max="250" step="0.1" value="${esc(u.targetWeight ?? "")}" placeholder="${t ? `healthy: ${t.idealMin}–${t.idealMax}` : "e.g. 65"}"><span>kg</span></div></div>
+      <div class="field"><label for="targetDate">By when? <span class="hint">(optional)</span></label><input id="targetDate" name="targetDate" type="date" min="${minDate}" value="${esc(u.targetDate || "")}"></div>
+    </div>
+    <h3 class="sec-title">🏋️ Workout</h3>
+    <div class="field"><span class="label">When do you usually work out?</span>${tiles("workoutTime", WORKOUT_TIMES, wt)}</div>
+    <div class="field" id="wtype" ${wt === "none" ? "hidden" : ""}><span class="label">What kind?</span>${chips("workoutType", WORKOUT_TYPES, u.workoutType || "gym", "radio")}</div>
+    <h3 class="sec-title">⏰ Your day</h3>
+    <div class="row2">
+      <div class="field"><label for="wakeTime">Wake-up time</label><input id="wakeTime" name="wakeTime" type="time" value="${esc(u.wakeTime || "07:00")}"></div>
+      <div class="field"><label for="sleepTime">Bedtime</label><input id="sleepTime" name="sleepTime" type="time" value="${esc(u.sleepTime || "23:00")}"></div>
+    </div>
+    <div class="field">${chips("nightShift", [["yes", "🌙 I work night shifts"]], u.nightShift ? "yes" : "")}<p class="hint">Meal times will follow your own day — even if you sleep in the daytime.</p></div>
+    <h3 class="sec-title">🍽️ Food preferences</h3>
+    <div class="field"><span class="label">Foods you don't eat or dislike</span>${chips("dislikes", DISLIKES, u.dislikes)}</div>
+    <div class="field"><label for="dislikeOther">Anything else? <span class="hint">(comma separated, e.g. mushroom, brinjal)</span></label><input id="dislikeOther" name="dislikeOther" type="text" maxlength="80" value="${esc(u.dislikeOther || "")}"></div>
+    <div class="field"><span class="label">Food budget</span>${tiles("budget", BUDGETS, u.budget || "medium")}</div>
+    <div class="field"><span class="label">Where do you usually eat?</span>${tiles("eatingPlace", PLACES, u.eatingPlace || "home", "two")}</div>
+    <h3 class="sec-title">☕ Tea & coffee</h3>
+    <div class="row2">
+      <div class="field"><label for="teaCups">Cups a day (with milk)</label><select id="teaCups" name="teaCups">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}" ${Number(u.teaCups || 0) === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+      <div class="field"><label for="teaSugar">Sugar per cup</label><select id="teaSugar" name="teaSugar">${[0, 0.5, 1, 1.5, 2, 3, 4].map((n) => `<option value="${n}" ${Number(u.teaSugar || 0) === n ? "selected" : ""}>${n} tsp</option>`).join("")}</select></div>
+    </div>
+    <h3 class="sec-title">🙏 Fasting</h3>
+    <div class="field"><span class="label">Do you keep any fasts?</span>${chips("fasting", FASTING, u.fasting || "none", "radio")}</div>
+    <h3 class="sec-title">💧 Lifestyle</h3>
+    <div class="row2">
+      <div class="field"><label for="waterNow">Glasses of water you drink now</label><input id="waterNow" name="waterNow" type="number" inputmode="numeric" min="0" max="20" value="${esc(u.waterNow ?? "")}" placeholder="e.g. 6"></div>
+      <div class="field"><label for="sleepHours">Hours of sleep</label><input id="sleepHours" name="sleepHours" type="number" inputmode="decimal" min="3" max="12" step="0.5" value="${esc(u.sleepHours ?? "")}" placeholder="e.g. 7"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><span class="label">Do you smoke?</span>${chips("smoking", [["no", "No"], ["yes", "Yes"]], u.smoking || "no", "radio")}</div>
+      <div class="field"><span class="label">Alcohol</span>${chips("alcohol", [["none", "Never"], ["occasional", "Sometimes"], ["regular", "Weekly+"]], u.alcohol || "none", "radio")}</div>
+    </div>`;
+}
+function wireLifestyle(form) {
+  form.addEventListener("change", (e) => { if (e.target.name === "workoutTime") $("#wtype", form).hidden = e.target.value === "none"; });
+}
+// unchecked boxes/radios aren't sent by forms — make "nothing selected" explicit
+function lifestyleData(form) {
+  const d = formData(form);
+  d.nightShift = d.nightShift === "yes";
+  d.dislikes = [].concat(d.dislikes || []);
+  return d;
+}
+
 function pageDetails() {
   if (!me) return (location.hash = "#/login");
   app.innerHTML = `<div class="form-shell"><div class="wrap narrow">
     <div class="panel reveal">
       <div class="progress"><i class="on"></i><i class="on"></i><i></i></div>
-      <h2>Nice, ${esc(me.name.split(" ")[0])}! A few more questions</h2>
-      <p class="hint">Step 2 of 2 — these unlock a safer, more personal plan.</p>
+      <h2>Nice, ${esc(me.name.split(" ")[0])}! A few health questions</h2>
+      <p class="hint">Step 2 of 3 — these unlock a safer, more personal plan.</p>
       <form id="f" novalidate><div class="err"></div>
         ${detailsFields(me)}
-        <div class="form-actions"><button type="button" class="btn-text" id="skip">Skip for now</button><button class="btn btn-primary" type="submit">Show my diet chart →</button></div>
+        <div class="form-actions"><button type="button" class="btn-text" id="skip">Skip for now</button><button class="btn btn-primary" type="submit">Next: your routine →</button></div>
       </form>
     </div></div></div>`;
   const f = $("#f"); wireDetails(f);
-  $("#skip").onclick = () => (location.hash = "#/dashboard");
+  $("#skip").onclick = () => (location.hash = "#/lifestyle");
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     submitting(f, async () => {
       const r = await api("/profile", { method: "PUT", body: { ...formData(f), detailsCompleted: true } });
+      me = r.user; location.hash = "#/lifestyle";
+    });
+  });
+}
+
+function pageLifestyle() {
+  if (!me) return (location.hash = "#/login");
+  app.innerHTML = `<div class="form-shell"><div class="wrap narrow">
+    <div class="panel reveal">
+      <div class="progress"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+      <h2>Last step: your routine</h2>
+      <p class="hint">Step 3 of 3 — so meal times, foods and portions fit your real life.</p>
+      <form id="f" novalidate><div class="err"></div>
+        ${lifestyleFields(me)}
+        <div class="form-actions"><button type="button" class="btn-text" id="skip">Skip for now</button><button class="btn btn-primary" type="submit">Show my diet chart →</button></div>
+      </form>
+    </div></div></div>`;
+  const f = $("#f"); wireLifestyle(f);
+  $("#skip").onclick = () => (location.hash = "#/dashboard");
+  f.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitting(f, async () => {
+      const r = await api("/profile", { method: "PUT", body: { ...lifestyleData(f), detailsCompleted: true } });
       me = r.user; toast("Your chart is ready 🎉"); location.hash = "#/dashboard";
     });
   });
@@ -303,36 +388,128 @@ function pageProfile() {
   if (!me) return (location.hash = "#/login");
   app.innerHTML = `<div class="form-shell"><div class="wrap narrow">
     <div class="panel reveal">
-      <h2>Update your details</h2><p class="hint">Weight changed? Update it here — your chart recalculates instantly.</p>
+      <h2>Update your details</h2><p class="hint">Change anything — your chart recalculates instantly.</p>
       <form id="f" novalidate><div class="err"></div>
-        ${basicsFields(me, false)}
-        <div id="more">${detailsFields(me)}</div>
+        <details class="fold" open><summary>👤 Basics</summary>${basicsFields(me, false)}</details>
+        <details class="fold"><summary>🩺 Health</summary><div id="more">${detailsFields(me)}</div></details>
+        <details class="fold"><summary>⏰ Routine, food & lifestyle</summary>${lifestyleFields(me)}</details>
         <div class="form-actions"><a class="btn-text" href="#/dashboard">Cancel</a><button class="btn btn-primary" type="submit">Save & update chart</button></div>
       </form>
     </div></div></div>`;
-  const f = $("#f"); wireDetails(f);
+  const f = $("#f"); wireDetails(f); wireLifestyle(f);
   f.addEventListener("change", (e) => {
     if (e.target.name === "gender") { const cur = { ...me, ...formData(f), gender: e.target.value }; $("#more").innerHTML = detailsFields(cur); }
   });
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     submitting(f, async () => {
-      const r = await api("/profile", { method: "PUT", body: { ...formData(f), detailsCompleted: true } });
+      const r = await api("/profile", { method: "PUT", body: { ...lifestyleData(f), detailsCompleted: true } });
       me = r.user; toast("Saved — chart updated 💪"); location.hash = "#/dashboard";
     });
   });
 }
 
+// ---------- dashboard ----------
 let activeDay = Math.max(0, (new Date().getDay() + 6) % 7);
-function mealRows(day) {
+const localDate = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const niceDate = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+function mealRows(day, di, interactive = true) {
   return day.meals.map((m) => `
-    <div class="meal">
-      <div class="when"><strong>${m.label}</strong><small>${m.time}</small></div>
+    <div class="meal" data-slot="${esc(m.slot)}">
+      <div class="when"><strong>${esc(m.label)}</strong><small>${esc(m.time)}</small></div>
       <div class="what">${esc(m.name)}
         <small>${m.portion === 1 ? "1 standard serving" : `${m.portion}× standard serving`} · P ${m.p}g · C ${m.c}g · F ${m.f}g</small>
-        ${m.note ? `<small class="jain">🪷 ${m.note}</small>` : ""}</div>
+        ${m.note ? `<small class="jain">🪷 ${esc(m.note)}</small>` : ""}
+        ${interactive ? `<div class="meal-actions no-print"><button type="button" class="chip-btn" data-act="recipe">📖 Recipe</button><button type="button" class="chip-btn" data-act="swap">🔄 Swap</button></div>
+        <div class="recipe" hidden><p><b>You'll need:</b> ${esc(m.ingredients.join(", "))}</p><p>${esc(m.recipe)}</p></div>
+        <div class="swaps" hidden></div>` : ""}
+      </div>
       <div class="kcal">${m.k}<small>kcal</small></div>
-    </div>`).join("");
+    </div>`).join("") + (me.plan.tea ? `<div class="meal tea"><div class="when"><strong>☕ Tea/coffee</strong><small>through the day</small></div><div class="what">${me.plan.tea.cups} cup${me.plan.tea.cups > 1 ? "s" : ""} with ${me.plan.tea.sugar} tsp sugar each<small>already counted in your calories</small></div><div class="kcal">${me.plan.tea.kcal}<small>kcal</small></div></div>` : "");
+}
+
+function streak(checkins = {}) {
+  let n = 0; const d = new Date();
+  if (!checkins[localDate(d)]?.f) d.setDate(d.getDate() - 1); // today not done yet → count from yesterday
+  while (["yes", "partly"].includes(checkins[localDate(d)]?.f)) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+function sparkline(weights, target) {
+  if (!weights || weights.length < 2) return "";
+  const W = 300, H = 70, pad = 6;
+  const vals = weights.map((w) => w.kg).concat(target ? [target] : []);
+  const lo = Math.min(...vals) - 0.5, hi = Math.max(...vals) + 0.5;
+  const x = (i) => pad + (i / (weights.length - 1)) * (W - 2 * pad);
+  const y = (v) => H - pad - ((v - lo) / (hi - lo)) * (H - 2 * pad);
+  const pts = weights.map((w, i) => `${x(i).toFixed(1)},${y(w.kg).toFixed(1)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Weight trend">
+    ${target ? `<line x1="0" x2="${W}" y1="${y(target)}" y2="${y(target)}" class="spark-target"/>` : ""}
+    <polyline points="${pts}" class="spark-line"/>${weights.map((w, i) => `<circle cx="${x(i)}" cy="${y(w.kg)}" r="3" class="spark-dot"/>`).join("")}</svg>`;
+}
+
+function progressCard(T) {
+  const ws = me.weights || [];
+  const start = ws[0]?.kg ?? me.weight;
+  const change = Math.round((me.weight - start) * 10) / 10;
+  const tg = T.target;
+  let goalLine = "Set a target weight in <a href=\"#/profile\">your details</a> to see your finish date.";
+  if (tg?.reached) goalLine = `🎉 You've reached your target of <b>${tg.target} kg</b>!`;
+  else if (tg) goalLine = `Target <b>${tg.target} kg</b> · ${Math.abs(tg.diff)} kg to go · about <b>${tg.weeks} weeks</b> at ${tg.rate} kg/week → <b>${niceDate(tg.eta)}</b>`;
+  const lastLog = ws.length ? ws[ws.length - 1].date : null;
+  return `<div class="chart-wrap progress-card">
+    <div class="row-head"><h3>📈 Your progress</h3><span class="hint">${ws.length} weigh-in${ws.length === 1 ? "" : "s"}</span></div>
+    <div class="prog-nums"><div><small>Started</small><b>${start} kg</b></div><div><small>Now</small><b>${me.weight} kg</b></div><div><small>Change</small><b class="${change < 0 ? "down" : change > 0 ? "up" : ""}">${change > 0 ? "+" : ""}${change} kg</b></div></div>
+    ${sparkline(ws, tg?.target)}
+    <p class="goal-line">${goalLine}</p>
+    <form id="wform" class="inline-form no-print"><div class="unit"><input id="wnew" name="weight" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="Today's weight" required><span>kg</span></div><button class="btn btn-primary btn-sm" type="submit">Log weight</button></form>
+    <p class="hint">${lastLog === localDate() ? "✅ Logged today." : "Weigh once a week, same day, in the morning before breakfast."}</p>
+  </div>`;
+}
+
+function checkinCard(T) {
+  const today = localDate();
+  const c = (me.checkins || {})[today] || {};
+  const w = c.w || 0, goal = T.waterGlasses;
+  const s = streak(me.checkins);
+  return `<div class="chart-wrap checkin-card no-print">
+    <div class="row-head"><h3>✅ Today's check-in</h3><span class="streak">${s ? `🔥 ${s}-day streak` : "Start your streak today"}</span></div>
+    <p class="label">Did you follow today's plan?</p>
+    <div class="seg" id="followed">${[["yes", "💪 Yes"], ["partly", "👍 Partly"], ["no", "😅 Not today"]].map(([v, t]) => `<button type="button" data-v="${v}" class="${c.f === v ? "on" : ""}">${t}</button>`).join("")}</div>
+    <p class="label" style="margin-top:14px">Water today: <b>${w} / ${goal} glasses</b></p>
+    <div class="glasses" id="glasses">${Array.from({ length: Math.max(goal, w) }, (_, i) => `<button type="button" data-i="${i + 1}" class="${i < w ? "full" : ""}" aria-label="${i + 1} glasses">💧</button>`).join("")}</div>
+  </div>`;
+}
+
+function groceryCard(plan) {
+  let ticked = {}; try { ticked = JSON.parse(localStorage.getItem(`mmm_grocery_${plan.seed}`) || "{}"); } catch {}
+  return `<div class="chart-wrap" id="grocery">
+    <div class="row-head"><h3>🛒 Grocery list for the week</h3><span class="hint">tick what you have</span></div>
+    <div class="grocery">${plan.grocery.map((c) => `<div class="gcat"><h4>${esc(c.category)}</h4>${c.items.map((i) => `
+      <label class="gitem"><input type="checkbox" data-k="${esc(i.key)}" ${ticked[i.key] ? "checked" : ""}><span>${esc(i.name)}</span><small>${i.meals} meal${i.meals > 1 ? "s" : ""}</small></label>`).join("")}</div>`).join("")}</div>
+    <p class="hint">Plus pantry basics: oil, ghee, salt, spices, ginger-garlic, green chillies.</p>
+    <div class="actions no-print"><a class="btn btn-lime btn-sm" id="gshare" target="_blank" rel="noopener">📲 Share on WhatsApp</a><button type="button" class="btn btn-ghost btn-sm" id="gcopy">📋 Copy list</button></div>
+  </div>`;
+}
+
+function remindersCard() {
+  const r = me.reminders || { channel: "none", time: "07:00" };
+  return `<div class="chart-wrap no-print" id="remind">
+    <h3>🔔 Daily plan reminder</h3>
+    <p class="hint">Get each morning's meals sent to you. We're switching sending on soon — save your choice now and you'll start receiving them automatically.</p>
+    <form id="rform"><div class="err"></div>
+      ${chips("channel", [["none", "Off"], ["email", "📧 Email"], ["whatsapp", "💬 WhatsApp"]], r.channel || "none", "radio")}
+      <div class="row2" style="margin-top:12px">
+        <div class="field" id="rphone" ${r.channel === "whatsapp" ? "" : "hidden"}><label for="phone">WhatsApp number</label><input id="phone" name="phone" type="tel" inputmode="tel" placeholder="98765 43210" value="${esc(r.phone || "")}"></div>
+        <div class="field"><label for="rtime">Send at</label><input id="rtime" name="time" type="time" value="${esc(r.time || "07:00")}"></div>
+      </div>
+      <button class="btn btn-primary btn-sm" type="submit">Save reminder</button>
+    </form></div>`;
+}
+
+function dayText(d) {
+  return `*${d.day} — Make My Meal*\n` + d.meals.map((m) => `${m.time} ${m.label}: ${m.name}${m.portion !== 1 ? ` (${m.portion}×)` : ""} — ${m.k} kcal`).join("\n") + `\nTotal ≈ ${d.total.k} kcal`;
 }
 
 function pageDashboard() {
@@ -341,54 +518,133 @@ function pageDashboard() {
   const pct = Math.min(100, Math.max(0, ((T.bmi - 12) / (40 - 12)) * 100));
   const pc = T.protein * 4, cc = T.carbs * 4, fc = T.fat * 9, tot = pc + cc + fc;
   const goalTxt = { lose: "Fat loss", maintain: "Maintenance", gain: "Muscle gain" }[T.effectiveGoal];
+  const modeTxt = { if16: " · 16:8 fasting", ramzan: " · Ramzan" }[plan.mode] || "";
   const extra = [];
   if (T.pregnant) extra.push(`🤰 Pregnant · trimester ${me.trimester || 1}`);
   if (T.lactating) extra.push("🤱 Breastfeeding");
+  if (me.workoutTime && me.workoutTime !== "none") extra.push(`🏋️ ${label(WORKOUT_TIMES, me.workoutTime)} ${label(WORKOUT_TYPES, me.workoutType || "gym").toLowerCase()}`);
+  if (me.fasting && me.fasting !== "none") extra.push(`🙏 ${label(FASTING, me.fasting)}`);
   (me.conditions || []).forEach((c) => extra.push(label(CONDITIONS, c)));
   (me.allergies || []).forEach((c) => extra.push(`No ${label(ALLERGIES, c).toLowerCase()}`));
+  if ((me.dislikes || []).length) extra.push(`Skipping: ${me.dislikes.map((d) => label(DISLIKES, d)).join(", ")}`);
+  const fd = plan.fastingDay, eo = plan.eatingOut;
+  const needsMore = !me.detailsCompleted || !me.wakeTime;
 
   app.innerHTML = `<div class="dash"><div class="wrap">
     <div class="dash-head">
-      <div><h2>${esc(me.name.split(" ")[0])}'s diet chart</h2><p>${goalTxt} plan · ${T.calories} kcal/day</p></div>
-      <div class="actions">
+      <div><h2>${esc(me.name.split(" ")[0])}'s diet chart</h2><p>${goalTxt} plan · ${T.calories} kcal/day${modeTxt}</p></div>
+      <div class="actions no-print">
         <button class="btn btn-lime btn-sm" id="shuffle">🔄 New meal ideas</button>
         <a class="btn btn-ghost btn-sm" href="#/profile">✏️ Edit details</a>
         <button class="btn btn-primary btn-sm" id="print">⬇️ Print / PDF</button>
       </div>
     </div>
     <div class="profile-strip">
-      <span>${me.gender === "male" ? "👨 Male" : "👩 Female"} · ${me.age} yrs</span><span>${me.height} cm · ${me.weight} kg</span>
-      <span>${label(DIETS, me.dietType)}</span><span>${label(CUISINES, me.cuisine || "any")}</span>
+      <span>${me.gender === "male" ? "👨 Male" : "👩 Female"} · ${esc(me.age)} yrs</span><span>${esc(me.height)} cm · ${esc(me.weight)} kg</span>
+      <span>${esc(label(DIETS, me.dietType))}</span><span>${esc(label(CUISINES, me.cuisine || "any"))}</span>
       ${extra.map((x) => `<span>${esc(x)}</span>`).join("")}
     </div>
-    ${!me.detailsCompleted ? `<div class="note no-print">👉 <a href="#/details">Answer a few more questions</a> (health, allergies, pregnancy) to make this plan more personal.</div>` : ""}
+    ${needsMore ? `<div class="note no-print">👉 <a href="#/${!me.detailsCompleted ? "details" : "lifestyle"}">Answer a few more questions</a> (health, routine, food likes, fasting) to make this plan fit you better.</div>` : ""}
     <div class="stats">
       <div class="stat"><div class="k">BMI</div><div class="v">${T.bmi}</div><span class="pill ${T.bmiCategory}">${T.bmiCategory}</span><div class="gauge"><i style="left:${pct}%"></i></div><div class="s" style="margin-top:8px">Healthy weight for you: ${T.idealMin}–${T.idealMax} kg</div></div>
-      <div class="stat"><div class="k">Daily calories</div><div class="v">${T.calories} <small>kcal</small></div><div class="s">BMR ${T.bmr} · Maintenance ${T.tdee}</div></div>
+      <div class="stat"><div class="k">Daily calories</div><div class="v">${T.calories} <small>kcal</small></div><div class="s">BMR ${T.bmr} · Maintenance ${T.tdee}${T.teaKcal ? ` · incl. ${T.teaKcal} from tea` : ""}</div></div>
       <div class="stat"><div class="k">Macros / day</div>
         <div class="macro-bar"><span style="width:${(pc / tot) * 100}%"></span><span style="width:${(cc / tot) * 100}%"></span><span style="width:${(fc / tot) * 100}%"></span></div>
         <div class="legend"><span><i style="background:var(--tomato)"></i>Protein ${T.protein}g</span><span><i style="background:var(--sun)"></i>Carbs ${T.carbs}g</span><span><i style="background:var(--sky)"></i>Fat ${T.fat}g</span></div>
         <div class="s" style="margin-top:6px">Fibre: ${T.fiber}g+</div></div>
-      <div class="stat"><div class="k">Water</div><div class="v">${T.water} <small>L/day</small></div><div class="s">≈ ${Math.round(T.water / 0.25)} glasses</div></div>
+      <div class="stat"><div class="k">Water</div><div class="v">${T.water} <small>L/day</small></div><div class="s">≈ ${T.waterGlasses} glasses</div></div>
     </div>
     ${T.notes.length ? `<div class="notes">${T.notes.map((n) => `<div class="note">⚠️ ${esc(n)}</div>`).join("")}</div>` : ""}
-    <div class="chart-wrap">
-      <div class="tabs" role="tablist">${plan.days.map((d, i) => `<button role="tab" data-i="${i}" aria-selected="${i === activeDay}">${d.day.slice(0, 3)}</button>`).join("")}</div>
-      <div id="day"></div>
-      <div class="print-only">${plan.days.map((d) => `<div class="day-print"><h3>${d.day} — ${d.total.k} kcal</h3>${mealRows(d)}</div>`).join("")}</div>
+    <div class="grid2">${progressCard(T)}${checkinCard(T)}</div>
+    <div class="chart-wrap" id="plan">
+      <div class="tabs no-print" role="tablist">${plan.days.map((d, i) => `<button role="tab" data-i="${i}" aria-selected="${i === activeDay}">${d.day.slice(0, 3)}</button>`).join("")}</div>
+      <div id="day" class="no-print"></div>
+      <div class="print-only">${plan.days.map((d, i) => `<div class="day-print"><h3>${d.day} — ${d.total.k} kcal</h3>${mealRows(d, i, false)}</div>`).join("")}</div>
     </div>
+    ${fd ? `<div class="chart-wrap"><h3>🙏 ${esc(fd.title)} menu</h3><p class="hint">Use this on your fasting days instead of the regular plan · about ${fd.total} kcal. ${esc(fd.note)}</p>
+      ${fd.cautions.map((c) => `<div class="note">⚠️ ${esc(c)}</div>`).join("")}
+      ${fd.meals.map((m) => `<div class="meal"><div class="when"><strong>${esc(m.label)}</strong><small>${esc(m.time)}</small></div><div class="what">${esc(m.name)}<small>${m.portion === 1 ? "1 serving" : `${m.portion}× serving`} · ${esc(m.recipe)}</small></div><div class="kcal">${m.k}<small>kcal</small></div></div>`).join("")}</div>` : ""}
+    <div class="grid2">${groceryCard(plan)}<div>${eo ? `<div class="chart-wrap"><h3>${me.eatingPlace === "eatout" ? "🍽️" : me.eatingPlace === "tiffin" ? "🍱" : "🏫"} ${esc(eo.title)}</h3><ul class="sec">${eo.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></div>` : ""}${remindersCard()}</div></div>
     <h2 style="margin-top:28px">Coach's tips for you</h2>
     <div class="tips">${plan.tips.map((t) => `<div class="tip">${esc(t)}</div>`).join("")}</div>
-    <p class="hint" style="margin-top:20px">Portions are relative to a normal home serving (1 roti ≈ 30 g atta, 1 bowl ≈ 150–200 g cooked). Swap any meal for another from the same slot — just keep calories close.</p>
+    <p class="hint" style="margin-top:20px">Portions are relative to a normal home serving (1 roti ≈ 30 g atta, 1 bowl ≈ 150–200 g cooked). Tap 🔄 Swap on any meal for alternatives with similar calories.</p>
   </div></div>`;
 
   const showDay = (i) => {
     activeDay = i; const d = plan.days[i];
     app.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(+b.dataset.i === i)));
-    $("#day").innerHTML = `<div class="day-total"><b>${d.day}</b><span>${d.total.k} kcal · P ${d.total.p}g · C ${d.total.c}g · F ${d.total.f}g</span></div>${mealRows(d)}`;
+    $("#day").innerHTML = `<div class="day-total"><b>${d.day}</b><span>${d.total.k} kcal · P ${d.total.p}g · C ${d.total.c}g · F ${d.total.f}g</span></div>${mealRows(d, i)}
+      <div class="actions" style="margin-top:12px"><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(dayText(d))}">📲 Share ${d.day}'s plan on WhatsApp</a></div>`;
   };
   showDay(activeDay);
   app.querySelector(".tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) showDay(+b.dataset.i); });
+
+  // recipe + swap
+  $("#day").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button"); if (!btn) return;
+    const row = btn.closest(".meal"); const slot = row?.dataset.slot;
+    if (btn.dataset.act === "recipe") { const r = $(".recipe", row); r.hidden = !r.hidden; return; }
+    if (btn.dataset.act === "swap") {
+      const box = $(".swaps", row);
+      if (!box.hidden) { box.hidden = true; return; }
+      box.hidden = false; box.innerHTML = `<p class="hint">Finding options…</p>`;
+      try {
+        const { options } = await api("/plan/alternatives", { method: "POST", body: { day: activeDay, slot } });
+        box.innerHTML = options.length ? `<p class="hint">Pick one (similar calories):</p>` + options.map((o) => `<button type="button" class="swap-opt" data-pick="${esc(o.name)}"><span>${esc(o.name)}</span><small>${o.k} kcal · P ${o.p}g</small></button>`).join("") : `<p class="hint">No other options fit your preferences for this meal.</p>`;
+      } catch (err) { box.innerHTML = `<p class="hint">${esc(err.message)}</p>`; }
+    }
+    if (btn.dataset.pick) {
+      btn.disabled = true;
+      try { me = (await api("/plan/swap", { method: "POST", body: { day: activeDay, slot, name: btn.dataset.pick } })).user; pageDashboard(); toast("Meal swapped 👍"); }
+      catch (err) { toast(err.message); btn.disabled = false; }
+    }
+  });
+
+  // weigh-in
+  $("#wform").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const b = e.target.querySelector("button"); b.disabled = true;
+    try { me = (await api("/weight", { method: "POST", body: { weight: $("#wnew").value } })).user; pageDashboard(); toast("Weight logged — plan updated 📈"); }
+    catch (err) { toast(err.message); b.disabled = false; }
+  });
+
+  // check-in
+  const checkin = async (body, msg) => {
+    try { me = (await api("/checkin", { method: "POST", body: { date: localDate(), ...body } })).user; const y = window.scrollY; pageDashboard(); window.scrollTo(0, y); if (msg) toast(msg); }
+    catch (err) { toast(err.message); }
+  };
+  $("#followed").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) checkin({ followed: b.dataset.v }, { yes: "Great work! 💪", partly: "Every bit counts 👍", no: "Tomorrow's a new day 🌱" }[b.dataset.v]); });
+  $("#glasses").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const cur = ((me.checkins || {})[localDate()] || {}).w || 0;
+    const n = +b.dataset.i === cur ? cur - 1 : +b.dataset.i; // tap the last full glass to undo
+    checkin({ water: n }, n >= T.waterGlasses && cur < T.waterGlasses ? "Water goal done 💧" : "");
+  });
+
+  // grocery
+  const gKey = `mmm_grocery_${plan.seed}`;
+  const gText = () => "*My grocery list — Make My Meal*\n" + plan.grocery.map((c) => `\n_${c.category}_\n` + c.items.map((i) => `• ${i.name}`).join("\n")).join("\n");
+  $("#gshare").href = `https://wa.me/?text=${encodeURIComponent(gText())}`;
+  $("#grocery").addEventListener("change", (e) => {
+    if (!e.target.dataset.k) return;
+    let t = {}; try { t = JSON.parse(localStorage.getItem(gKey) || "{}"); } catch {}
+    t[e.target.dataset.k] = e.target.checked;
+    try { localStorage.setItem(gKey, JSON.stringify(t)); } catch {}
+  });
+  $("#gcopy").onclick = async () => { try { await navigator.clipboard.writeText(gText().replace(/[*_]/g, "")); toast("List copied 📋"); } catch { toast("Couldn't copy here — use WhatsApp share instead."); } };
+
+  // reminders
+  const rf = $("#rform");
+  rf.addEventListener("change", (e) => { if (e.target.name === "channel") $("#rphone").hidden = e.target.value !== "whatsapp"; });
+  rf.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitting(rf, async () => {
+      const d = formData(rf);
+      me = (await api("/reminders", { method: "PUT", body: { channel: d.channel || "none", phone: d.phone || "", time: d.time } })).user;
+      toast(d.channel === "none" ? "Reminders off" : "Reminder saved 🔔");
+    });
+  });
+
   $("#print").onclick = () => window.print();
   $("#shuffle").onclick = async (e) => {
     e.target.disabled = true;
@@ -398,7 +654,7 @@ function pageDashboard() {
 }
 
 // ---------- router ----------
-const routes = { "/": pageHome, "/register": pageRegister, "/login": pageLogin, "/details": pageDetails, "/dashboard": pageDashboard, "/profile": pageProfile };
+const routes = { "/": pageHome, "/register": pageRegister, "/login": pageLogin, "/details": pageDetails, "/lifestyle": pageLifestyle, "/dashboard": pageDashboard, "/profile": pageProfile };
 async function route() {
   const path = location.hash.replace(/^#/, "") || "/";
   // admin lives at /admin on the real site (#admin inside the single-file test build); nothing links to it
@@ -418,7 +674,7 @@ async function route() {
   window.scrollTo(0, 0);
   app.focus({ preventScroll: true });
 }
-window.MMM = { api, app, $, esc, toast, label, adminSession, DIETS, GOALS, ACTIVITY, CONDITIONS, ALLERGIES, CUISINES };
+window.MMM = { api, app, $, esc, toast, label, adminSession, DIETS, GOALS, ACTIVITY, CONDITIONS, ALLERGIES, CUISINES, WORKOUT_TIMES, WORKOUT_TYPES, DISLIKES, BUDGETS, PLACES, FASTING };
 window.addEventListener("hashchange", route);
 // wait for admin.js (loaded after this file) before the first render
 if (document.readyState === "complete") route(); else document.addEventListener("DOMContentLoaded", route);
