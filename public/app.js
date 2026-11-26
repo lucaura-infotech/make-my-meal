@@ -78,6 +78,15 @@ const tiles = (name, list, val, cls = "", type = "radio") => `<div class="tiles 
 const chips = (name, list, vals = [], type = "checkbox") => `<div class="chips">${list.map(([v, t]) => `
   <label class="chip"><input type="${type}" name="${name}" value="${v}" ${[].concat(vals).includes(v) ? "checked" : ""}><span>${t}</span></label>`).join("")}</div>`;
 
+function ageFromDob(dob) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob || "")) return "";
+  const d = new Date(dob + "T00:00:00"), n = new Date();
+  let a = n.getFullYear() - d.getFullYear();
+  if (n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--;
+  return a;
+}
+const isoYearsAgo = (y) => { const d = new Date(); d.setFullYear(d.getFullYear() - y); return d.toISOString().slice(0, 10); };
+
 function formData(form) {
   const fd = new FormData(form); const o = {};
   for (const [k, v] of fd) { if (o[k] !== undefined) o[k] = [].concat(o[k], v); else o[k] = v; }
@@ -166,7 +175,7 @@ function basicsFields(u = {}, withAccount = true) {
     </div>` : `<div class="field"><label for="name">Full name</label><input id="name" name="name" type="text" value="${esc(u.name)}" required></div>`}
     <div class="field"><span class="label">I am</span>${tiles("gender", [["male", "👨", "Male"], ["female", "👩", "Female"]], u.gender, "two")}</div>
     <div class="row">
-      <div class="field"><label for="age">Age</label><div class="unit"><input id="age" name="age" type="number" inputmode="numeric" min="13" max="100" value="${esc(u.age)}" required><span>yrs</span></div></div>
+      <div class="field"><label for="dob">Date of birth</label><input id="dob" name="dob" type="date" min="${isoYearsAgo(100)}" max="${isoYearsAgo(13)}" value="${esc(u.dob || "")}" required>${u.age && !u.dob ? `<small class="hint">Now ${esc(u.age)} yrs — add your date of birth</small>` : ""}</div>
       <div class="field"><label for="height">Height</label><div class="unit"><input id="height" name="height" type="number" inputmode="decimal" min="120" max="230" step="0.1" value="${esc(u.height)}" required><span>cm</span></div></div>
       <div class="field"><label for="weight">Weight</label><div class="unit"><input id="weight" name="weight" type="number" inputmode="decimal" min="30" max="250" step="0.1" value="${esc(u.weight)}" required><span>kg</span></div></div>
     </div>
@@ -229,7 +238,7 @@ function wirePace(form, u = {}) {
   const draw = () => {
     const { d, goal } = state();
     if (!goal) { box.innerHTML = ""; return; }
-    if (!options) { box.innerHTML = `<span class="label">How fast?</span><p class="hint pace-wait">Fill in gender, age, height, weight and activity to see your daily calories.</p>`; return; }
+    if (!options) { box.innerHTML = `<span class="label">How fast?</span><p class="hint pace-wait">Fill in gender, date of birth, height, weight and activity to see your daily calories.</p>`; return; }
     let { pace, zig } = state();
     const rows = PACE_ROWS[goal] || PACE_ROWS.maintain;
     const ok = (k) => rows.includes(k) && options.find((o) => o.key === k)?.allowed;
@@ -239,12 +248,12 @@ function wirePace(form, u = {}) {
   };
   const fetchOptions = async () => {
     const d = formData(form);
-    const body = { gender: d.gender || u.gender, age: d.age, height: d.height, weight: d.weight, activity: d.activity, bodyFat: u.bodyFat, pregnancy: u.pregnancy, conditions: u.conditions };
-    if (!body.gender || !body.age || !body.height || !body.weight || !body.activity) { options = null; return draw(); }
+    const body = { gender: d.gender || u.gender, age: d.dob ? ageFromDob(d.dob) : u.age, height: d.height, weight: d.weight, activity: d.activity, bodyFat: u.bodyFat, pregnancy: u.pregnancy, conditions: u.conditions };
+    if (!body.gender || !(body.age >= 13) || !body.height || !body.weight || !body.activity) { options = null; return draw(); }
     try { options = (await api("/estimate", { method: "POST", body })).options; } catch { options = null; }
     draw();
   };
-  form.addEventListener("input", (e) => { if (["age", "height", "weight"].includes(e.target.name)) { clearTimeout(t); t = setTimeout(fetchOptions, 350); } });
+  form.addEventListener("input", (e) => { if (["dob", "height", "weight"].includes(e.target.name)) { clearTimeout(t); t = setTimeout(fetchOptions, 350); } });
   form.addEventListener("change", (e) => {
     const n = e.target.name;
     if (["gender", "activity"].includes(n)) fetchOptions();
@@ -280,6 +289,9 @@ function pageRegister() {
     e.preventDefault();
     const d = paceData(f, formData(f));
     if (!d.gender) return showErr(f, "Please choose male or female.");
+    if (!d.dob) return showErr(f, "Please enter your date of birth.");
+    const age = ageFromDob(d.dob);
+    if (!(age >= 13 && age <= 100)) return showErr(f, "Date of birth must be a real date and you must be 13–100 years old.");
     if (!d.goal) return showErr(f, "Please choose your goal.");
     if (!d.dietType) return showErr(f, "Please choose a diet type.");
     submitting(f, async () => {
@@ -491,8 +503,10 @@ function pageProfile() {
         <details class="fold"><summary>⏰ Routine, food & lifestyle</summary>${lifestyleFields(me)}</details>
         <div class="form-actions"><a class="btn-text" href="#/dashboard">Cancel</a><button class="btn btn-primary" type="submit">Save & update chart</button></div>
       </form>
+      <details class="fold" style="margin-top:16px"><summary>🔒 Change password</summary>${pwForm(false)}</details>
     </div></div></div>`;
   const f = $("#f"); wireDetails(f); wireLifestyle(f); wirePace(f, me);
+  wirePw($("#pwf"), () => pageProfile());
   f.addEventListener("change", (e) => {
     if (e.target.name === "gender") { const cur = { ...me, ...formData(f), gender: e.target.value }; $("#more").innerHTML = detailsFields(cur); }
   });
@@ -503,6 +517,31 @@ function pageProfile() {
       me = r.user; toast("Saved — chart updated 💪"); location.hash = "#/dashboard";
     });
   });
+}
+
+// ---------- password change (forced after an admin reset) ----------
+const pwForm = (forced) => `<form id="pwf" novalidate><div class="err"></div>
+  <div class="field"><label for="pcur">${forced ? "Current password (your date of birth as DDMMYYYY)" : "Current password"}</label><input id="pcur" name="current" type="password" autocomplete="current-password" required></div>
+  <div class="field"><label for="pnew">New password <span class="hint">(min 6, not your date of birth)</span></label><input id="pnew" name="password" type="password" minlength="6" autocomplete="new-password" required></div>
+  <div class="field"><label for="pcon">Confirm new password</label><input id="pcon" name="confirm" type="password" autocomplete="new-password" required></div>
+  <button class="btn btn-primary" type="submit">Save new password</button></form>`;
+function wirePw(form, after) {
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitting(form, async () => {
+      const d = formData(form);
+      if (d.password !== d.confirm) throw new Error("New passwords don't match.");
+      const r = await api("/password", { method: "POST", body: { current: d.current, password: d.password } });
+      setSession(r.token, r.user); toast("Password changed 🔒"); after();
+    });
+  });
+}
+function pageSetPassword() {
+  app.innerHTML = `<div class="form-shell"><div class="wrap" style="max-width:460px"><div class="panel reveal">
+    <span class="eyebrow">Security</span><h2>Set a new password</h2>
+    <p class="hint">Your password was reset to your date of birth by our team. Please choose a new one to keep your account safe.</p>
+    ${pwForm(true)}</div></div></div>`;
+  wirePw($("#pwf"), () => { location.hash = "#/"; route(); });
 }
 
 // ---------- dashboard ----------
@@ -906,6 +945,7 @@ async function route() {
     try { me = (await api("/me")).user; } catch { token = null; store.del("mmm_token"); }
   }
   renderNav();
+  if (me?.mustChangePassword) { pageSetPassword(); window.scrollTo(0, 0); return; }
   (routes[path] || pageHome)();
   window.scrollTo(0, 0);
   app.focus({ preventScroll: true });

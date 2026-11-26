@@ -10,6 +10,7 @@ const _put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 const _db = {
   get: async (k) => _get("mmm_db_" + k),
   set: async (k, v) => _put("mmm_db_" + k, v),
+  del: async (k) => { try { localStorage.removeItem("mmm_db_" + k); } catch {} },
   listUsers: async () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("mmm_db_user:")) { const u = _get(k); delete u.passwordHash; out.push(u); } } } catch {} return out; },
   logEvent: async (e) => _put("mmm_events", [e, ...(_get("mmm_events") || [])].slice(0, 2000)),
   listEvents: async ({ email, type, limit = 200 } = {}) => (_get("mmm_events") || []).filter((e) => (!email || e.email === email) && (!type || e.type === type)).slice(0, limit),

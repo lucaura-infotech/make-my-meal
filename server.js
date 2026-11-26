@@ -23,6 +23,7 @@ function fileStore() {
   return {
     get: async (k) => (Object.hasOwn(db, k) ? structuredClone(db[k]) : null),
     set: async (k, v) => { db[k] = structuredClone(v); save("users.json", db); },
+    del: async (k) => { delete db[k]; save("users.json", db); },
     listUsers: async () => Object.entries(db).filter(([k]) => k.startsWith("user:")).map(([, u]) => {
       const { passwordHash, ...rest } = u; return { ...rest, plan: { targets: u.plan?.targets } };
     }),

@@ -10,6 +10,9 @@ const EVENTS = {
   admin_login: ["🛡️", "Admin logged in"], admin_login_failed: ["🚨", "Admin login failed"],
   admin_login_blocked: ["⛔", "Admin login blocked"], admin_setup: ["🛡️", "Admin account created"],
   admin_setup_failed: ["🚨", "Admin setup failed"], admin_password_changed: ["🔑", "Admin password changed"],
+  admin_user_deactivated: ["⏸️", "Admin deactivated user"], admin_user_activated: ["▶️", "Admin reactivated user"],
+  admin_user_password_reset: ["🔑", "Admin reset password to DOB"], admin_user_deleted: ["🗑️", "Admin deleted user"],
+  login_deactivated: ["⛔", "Login refused (deactivated)"], password_changed: ["🔒", "Changed password"],
   weigh_in: ["⚖️", "Logged weight"], checkin: ["✅", "Daily check-in"], meal_swap: ["🔁", "Swapped a meal"], reminders_update: ["🔔", "Changed reminders"],
 };
 const DEMO = !!window.MMM_LOCAL_API;
@@ -171,6 +174,80 @@ function eventList(events, showUser = true) {
     <small>${esc(fmt(e.at))} · ${esc(device(e.ua))}${e.ip ? ` · IP ${esc(e.ip)}` : ""}</small></div></li>`).join("")}</ul>`;
 }
 
+// ---------- per-user actions ----------
+// in-page dialog (browser confirm() is blocked in some viewers)
+function dialog(title, bodyHtml, buttons) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement("div");
+    wrap.className = "modal-bg";
+    wrap.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><h3 id="mTitle">${title}</h3><div class="modal-body">${bodyHtml}</div>
+      <div class="modal-actions">${buttons.map((b, i) => `<button type="button" class="btn btn-sm ${b.cls || "btn-ghost"}" data-i="${i}">${b.label}</button>`).join("")}</div></div>`;
+    const close = (v) => { wrap.remove(); document.removeEventListener("keydown", onKey); resolve(v); };
+    const onKey = (e) => { if (e.key === "Escape") close(null); };
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) return close(null); const b = e.target.closest("button[data-i]"); if (b) close(buttons[+b.dataset.i].value); });
+    document.addEventListener("keydown", onKey);
+    document.body.append(wrap);
+    wrap.querySelector(".modal-actions .btn:last-child").focus();
+  });
+}
+const dobText = (dob) => (dob ? `${dob.slice(8, 10)}${dob.slice(5, 7)}${dob.slice(0, 4)}` : "");
+
+function actionButtons(u) {
+  return `<div class="row-actions" data-email="${esc(u.email)}">
+    <button type="button" class="icon-btn" data-act="contact" title="Contact" aria-label="Contact ${esc(u.name)}">📞</button>
+    <button type="button" class="icon-btn" data-act="${u.deactivated ? "activate" : "deactivate"}" title="${u.deactivated ? "Reactivate" : "Deactivate"}" aria-label="${u.deactivated ? "Reactivate" : "Deactivate"} ${esc(u.name)}">${u.deactivated ? "▶️" : "⏸️"}</button>
+    <button type="button" class="icon-btn" data-act="reset" title="${u.dob ? "Reset password to date of birth" : "No date of birth on file"}" aria-label="Reset password for ${esc(u.name)}" ${u.dob ? "" : "disabled"}>🔑</button>
+    <button type="button" class="icon-btn danger" data-act="delete" title="Delete" aria-label="Delete ${esc(u.name)}">🗑️</button>
+  </div>`;
+}
+
+// runs an action; calls refresh() afterwards (or onDeleted for deletes)
+async function runAction(act, u, refresh, onDeleted) {
+  const who = `<b>${esc(u.name)}</b> (${esc(u.email)})`;
+  const path = `/users/${encodeURIComponent(u.email)}`;
+  try {
+    if (act === "contact") {
+      const phone = String(u.phone || "").replace(/\D/g, "");
+      const wa = phone ? `https://wa.me/${phone.length === 10 ? "91" + phone : phone}?text=${encodeURIComponent(`Hi ${u.name.split(" ")[0]}, this is the Make My Meal team.`)}` : "";
+      await dialog(`Contact ${esc(u.name)}`, `<div class="contact-list">
+        <a class="btn btn-ghost btn-sm" href="mailto:${esc(u.email)}?subject=${encodeURIComponent("Make My Meal")}">✉️ Email ${esc(u.email)}</a>
+        ${wa ? `<a class="btn btn-ghost btn-sm" href="${wa}" target="_blank" rel="noopener">💬 WhatsApp ${esc(u.phone)}</a>` : `<p class="hint">No WhatsApp number on file (users add one in their reminder settings).</p>`}
+        <button type="button" class="btn btn-ghost btn-sm" id="copyEmail">📋 Copy email</button></div>`, [{ label: "Close", value: null }]);
+      return;
+    }
+    if (act === "deactivate" || act === "activate") {
+      const off = act === "deactivate";
+      const ok = await dialog(off ? "Deactivate user?" : "Reactivate user?", off
+        ? `${who} will be logged out and won't be able to log in until you reactivate them. Their data is kept.`
+        : `${who} will be able to log in again.`, [{ label: "Cancel", value: false }, { label: off ? "⏸️ Deactivate" : "▶️ Reactivate", value: true, cls: "btn-primary" }]);
+      if (!ok) return;
+      await adminApi(`${path}/${act}`, { method: "POST" });
+      toast(off ? "User deactivated" : "User reactivated"); return refresh();
+    }
+    if (act === "reset") {
+      const ok = await dialog("Reset password?", `${who}'s password will be reset to their <b>date of birth</b> in DDMMYYYY format:
+        <p class="big-code">${esc(dobText(u.dob))}</p><p class="hint">They'll be asked to choose a new password right after logging in. Any open sessions are signed out and a lock (if any) is cleared.</p>`,
+        [{ label: "Cancel", value: false }, { label: "🔑 Reset password", value: true, cls: "btn-primary" }]);
+      if (!ok) return;
+      await adminApi(`${path}/reset-password`, { method: "POST" });
+      toast(`Password reset to ${dobText(u.dob)}`); return refresh();
+    }
+    if (act === "delete") {
+      const ok = await dialog("Delete user permanently?", `${who} and their diet plan, weigh-ins and check-ins will be deleted. <b>This can't be undone.</b><p class="hint">Their activity log entries stay for your records.</p>`,
+        [{ label: "Cancel", value: false }, { label: "🗑️ Delete forever", value: true, cls: "btn-danger" }]);
+      if (!ok) return;
+      await adminApi(path, { method: "DELETE" });
+      toast("User deleted"); return onDeleted ? onDeleted() : refresh();
+    }
+  } catch (e) { toast(e.message); }
+}
+document.addEventListener("click", async (e) => {
+  if (e.target.id === "copyEmail") {
+    const a = e.target.closest(".modal").querySelector("a[href^='mailto:']");
+    try { await navigator.clipboard.writeText(a.getAttribute("href").slice(7).split("?")[0]); toast("Email copied 📋"); } catch { toast("Couldn't copy here."); }
+  }
+});
+
 // ---------- users ----------
 let lastUsers = [];
 async function pageUsers() {
@@ -182,22 +259,27 @@ async function pageUsers() {
     $("#count").textContent = `${r.total} user${r.total === 1 ? "" : "s"}${q ? ` matching “${q}”` : ""}`;
     $("#tbody").innerHTML = r.users.length ? r.users.map((u) => `
       <tr data-email="${esc(u.email)}" tabindex="0">
-        <td data-l="User"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td>
+        <td data-l="User"><b>${esc(u.name)}</b>${u.deactivated ? ` <span class="pill off-pill">Deactivated</span>` : ""}<small>${esc(u.email)}</small></td>
         <td data-l="Profile">${u.gender === "female" ? "F" : "M"} · ${esc(u.age)} yrs${u.pregnancy === "pregnant" ? " · 🤰" : u.pregnancy === "breastfeeding" ? " · 🤱" : ""}</td>
         <td data-l="BMI">${esc(u.bmi)} <span class="pill ${esc(u.bmiCategory)}">${esc(u.bmiCategory)}</span></td>
         <td data-l="Plan">${esc(goalName(u.goal))}<small>${esc(dietName(u.dietType))} · ${esc(u.calories)} kcal</small></td>
         <td data-l="Joined">${esc(fmtDate(u.createdAt))}</td>
         <td data-l="Last login">${esc(ago(u.lastLoginAt))}<small>${u.loginCount} login${u.loginCount === 1 ? "" : "s"}${u.locked ? " · 🔒 locked" : ""}</small></td>
-      </tr>`).join("") : `<tr><td colspan="6" class="hint" style="text-align:center;padding:30px">No users found.</td></tr>`;
+        <td data-l="Actions">${actionButtons(u)}</td>
+      </tr>`).join("") : `<tr><td colspan="7" class="hint" style="text-align:center;padding:30px">No users found.</td></tr>`;
   };
   app.innerHTML = shell("Users", "Everyone who registered. Tap a user to see their full details and activity.", `
     <div class="toolbar"><input id="q" type="search" placeholder="Search by name or email…" aria-label="Search users"><button class="btn btn-ghost btn-sm" id="csv">⬇️ Export CSV</button></div>
     <p class="hint" id="count"></p>
-    <div class="chart-wrap table-wrap"><table class="stack"><thead><tr><th>User</th><th>Profile</th><th>BMI</th><th>Plan</th><th>Joined</th><th>Last login</th></tr></thead><tbody id="tbody"></tbody></table></div>`);
+    <div class="chart-wrap table-wrap"><table class="stack"><thead><tr><th>User</th><th>Profile</th><th>BMI</th><th>Plan</th><th>Joined</th><th>Last login</th><th>Actions</th></tr></thead><tbody id="tbody"></tbody></table></div>`);
   let t; $("#q").addEventListener("input", (e) => { clearTimeout(t); t = setTimeout(() => draw(e.target.value.trim()), 250); });
   const open = (tr) => tr?.dataset.email && go("user/" + encodeURIComponent(tr.dataset.email));
-  $("#tbody").addEventListener("click", (e) => open(e.target.closest("tr")));
-  $("#tbody").addEventListener("keydown", (e) => { if (e.key === "Enter") open(e.target.closest("tr")); });
+  $("#tbody").addEventListener("click", (e) => {
+    const btn = e.target.closest(".row-actions button");
+    if (btn) { const u = lastUsers.find((x) => x.email === btn.closest(".row-actions").dataset.email); if (u) runAction(btn.dataset.act, u, () => draw($("#q").value.trim())); return; }
+    open(e.target.closest("tr"));
+  });
+  $("#tbody").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.target.closest("button")) open(e.target.closest("tr")); });
   $("#csv").addEventListener("click", exportCsv);
   await draw();
 }
@@ -227,7 +309,8 @@ async function pageUser(email) {
   const preg = u.pregnancy === "pregnant" ? `Pregnant (trimester ${esc(u.trimester || 1)})` : u.pregnancy === "breastfeeding" ? "Breastfeeding" : "No";
   const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
   app.innerHTML = shell(esc(u.name), `${esc(u.email)} · joined ${esc(fmtDate(u.createdAt))}`, `
-    <p><a href="${href("users")}" data-nav>← All users</a></p>
+    <div class="detail-bar"><a href="${href("users")}" data-nav>← All users</a>
+      <div class="detail-actions">${u.deactivated ? `<span class="pill off-pill">Deactivated</span>` : ""}${u.mustChangePassword ? `<span class="pill Overweight">Must set new password</span>` : ""}${actionButtons(u)}</div></div>
     <div class="grid2">
       <div class="chart-wrap"><h3>Body & goal</h3>${kv([
         ["Gender", u.gender === "female" ? "Female" : "Male"], ["Age", `${esc(u.age)} yrs`], ["Height", `${esc(u.height)} cm`], ["Weight", `${esc(u.weight)} kg`],
@@ -259,11 +342,16 @@ async function pageUser(email) {
         ["Meal swaps", esc(Object.keys(u.swaps || {}).length)]])}</div>
       <div class="chart-wrap"><h3>Account</h3>${kv([
         ["Joined", esc(fmt(u.createdAt))], ["Last login", `${esc(fmt(u.lastLoginAt))} (${esc(ago(u.lastLoginAt))})`], ["Total logins", esc(u.loginCount)],
-        ["Profile updated", esc(fmt(u.updatedAt))], ["Status", u.locked ? "🔒 Locked (too many wrong passwords)" : "✅ Active"]])}</div>
+        ["Date of birth", u.dob ? esc(fmtDate(u.dob)) : "Not given"],
+        ["Profile updated", esc(fmt(u.updatedAt))], ["Status", u.deactivated ? "⏸️ Deactivated" : u.locked ? "🔒 Locked (too many wrong passwords)" : "✅ Active"]])}</div>
     </div>
     ${u.plan?.days ? `<div class="chart-wrap"><h3>7-day meal plan</h3>${u.plan.days.map((d, i) => `<details ${i === 0 ? "open" : ""}><summary><b>${esc(d.day)}</b> · ${esc(d.total.k)} kcal</summary>
       <ul class="mini">${d.meals.map((m) => `<li><span>${esc(m.label)}</span>${esc(m.name)} <small>${m.portion !== 1 ? `${esc(m.portion)}× · ` : ""}${esc(m.k)} kcal</small></li>`).join("")}</ul></details>`).join("")}</div>` : ""}
     <div class="chart-wrap"><h3>Activity</h3>${eventList(r.events, false)}</div>`);
+  $(".detail-actions").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-act]");
+    if (b) runAction(b.dataset.act, u, () => pageUser(email), () => go("users"));
+  });
 }
 
 // ---------- activity ----------
