@@ -105,6 +105,21 @@ for (let i = 0; i < 5; i++) await call("POST", "/api/admin/login", { username: "
 r = await call("POST", "/api/admin/login", { username: "administrator", password: "Newer#Pass456" });
 check(r.status === 429, "admin locked after 5 wrong passwords");
 
+console.log("\n— Admin password reset —");
+r = await call("POST", "/api/admin/reset", { setupKey: "wrong", password: "Reset#Pass789" });
+check(r.status === 403, "reset with wrong setup key refused");
+r = await call("POST", "/api/admin/reset", { setupKey: "local-setup-key", password: "weak" });
+check(r.status === 400, "reset still needs a strong password");
+r = await call("POST", "/api/admin/reset", { setupKey: "local-setup-key", password: "Reset#Pass789" });
+check(r.status === 200 && r.body.token, "reset with correct key works (and clears the admin lock)");
+r = await call("GET", "/api/admin/stats", null, newToken);
+check(r.status === 401, "sessions from before the reset are signed out");
+r = await call("POST", "/api/admin/login", { username: "administrator", password: "Reset#Pass789" });
+check(r.status === 200, "can log in with the new password");
+for (let i = 0; i < 5; i++) await call("POST", "/api/admin/reset", { setupKey: "guess" + i, password: "Reset#Pass000" });
+r = await call("POST", "/api/admin/reset", { setupKey: "local-setup-key", password: "Reset#Pass000" });
+check(r.status === 429, "5 wrong setup keys lock the reset for 15 minutes");
+
 console.log("\n— Web server —");
 for (const p of ["/..%2fdata/users.json", "/%2e%2e/data/users.json", "/../server.js", "/lib/api.js"]) {
   r = await call("GET", p);
