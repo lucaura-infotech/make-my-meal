@@ -247,7 +247,7 @@ async function pageUser(email) {
         ["Workout", u.workoutTime && u.workoutTime !== "none" ? `${esc(label(WORKOUT_TIMES, u.workoutTime))} · ${esc(label(WORKOUT_TYPES, u.workoutType || "gym"))}` : "None"],
         ["Day", `${esc(u.wakeTime || "07:00")} – ${esc(u.sleepTime || "23:00")}${u.nightShift ? " · night shift" : ""}`],
         ["Dislikes", [...(u.dislikes || []).map((d) => esc(label(DISLIKES, d))), u.dislikeOther ? esc(u.dislikeOther) : ""].filter(Boolean).join(", ") || "None"],
-        ["Budget", esc(label(BUDGETS, u.budget || "medium"))], ["Eats at", esc(label(PLACES, u.eatingPlace || "home"))],
+        ["Budget", esc(label(BUDGETS, u.budget || "medium"))], ["Eats at", (u.eatingPlaces?.length ? u.eatingPlaces : [u.eatingPlace || "home"]).map((x) => esc(label(PLACES, x))).join(", ")],
         ["Tea/coffee", u.teaCups ? `${esc(u.teaCups)} cups · ${esc(u.teaSugar || 0)} tsp sugar (${esc(T.teaKcal)} kcal)` : "None"],
         ["Fasting", esc(label(FASTING, u.fasting || "none"))], ["Medicines", u.medicines ? "Yes" : "No"],
         ["Water now", u.waterNow != null ? `${esc(u.waterNow)} glasses` : "—"], ["Sleep", u.sleepHours ? `${esc(u.sleepHours)} h` : "—"],

@@ -67,14 +67,14 @@ const WORKOUT_TIMES = [["none", "🛋️", "I don't work out"], ["morning", "�
 const WORKOUT_TYPES = [["gym", "Gym / weights"], ["cardio", "Walking / running"], ["yoga", "Yoga"], ["sports", "Sports"]];
 const DISLIKES = [["paneer", "Paneer"], ["eggs", "Eggs"], ["chicken", "Chicken"], ["fish", "Fish"], ["tofu", "Tofu"], ["soya", "Soya"], ["oats", "Oats"], ["curd", "Curd / raita"], ["milk", "Milk"], ["bhindi", "Bhindi"], ["lauki", "Lauki"], ["cabbage", "Cabbage"], ["palak", "Spinach"], ["rajma", "Rajma"], ["chole", "Chole"], ["peanuts", "Peanuts"], ["quinoa", "Quinoa"], ["banana", "Banana"], ["dates", "Dates"], ["coconut", "Coconut"], ["sprouts", "Sprouts"], ["besan", "Besan"]];
 const BUDGETS = [["low", "💰", "Low", "Simple, affordable foods"], ["medium", "💰💰", "Medium", "Everyday mix"], ["high", "💰💰💰", "No limit", "Include quinoa, nuts, berries"]];
-const PLACES = [["home", "🏠", "Home-cooked"], ["tiffin", "🍱", "Office tiffin"], ["hostel", "🏫", "Hostel / PG mess"], ["eatout", "🍽️", "Mostly eating out"]];
+const PLACES = [["home", "🏠", "Home-cooked"], ["tiffin", "🍱", "Office tiffin"], ["hostel", "🏫", "Hostel / PG mess"], ["eatout", "🍽️", "Eating out"]];
 const FASTING = [["none", "No fasting"], ["navratri", "Navratri"], ["ekadashi", "Ekadashi"], ["jain", "Jain tithi / upvas"], ["ramzan", "Ramzan (roza)"], ["if16", "Intermittent fasting 16:8"]];
 const ALLERGIES = [["dairy", "Lactose / dairy"], ["gluten", "Gluten"], ["nuts", "Nuts / peanuts"], ["soy", "Soy"]];
 const CUISINES = [["any", "Mix it up"], ["north", "North Indian"], ["south", "South Indian"], ["guj", "Gujarati"], ["cont", "Continental"]];
 const label = (list, v) => { const x = list.find((i) => i[0] === v); return x ? (x.length >= 3 ? x[2] : x[1]) : v; };
 
-const tiles = (name, list, val, cls = "") => `<div class="tiles ${cls}">${list.map(([v, ic, t, sub]) => `
-  <label class="tile"><input type="radio" name="${name}" value="${v}" ${val === v ? "checked" : ""} required><span><em>${ic}</em>${t}${sub ? `<small>${sub}</small>` : ""}</span></label>`).join("")}</div>`;
+const tiles = (name, list, val, cls = "", type = "radio") => `<div class="tiles ${cls}">${list.map(([v, ic, t, sub]) => `
+  <label class="tile"><input type="${type}" name="${name}" value="${v}" ${[].concat(val).includes(v) ? "checked" : ""} ${type === "radio" ? "required" : ""}><span><em>${ic}</em>${t}${sub ? `<small>${sub}</small>` : ""}</span></label>`).join("")}</div>`;
 const chips = (name, list, vals = [], type = "checkbox") => `<div class="chips">${list.map(([v, t]) => `
   <label class="chip"><input type="${type}" name="${name}" value="${v}" ${[].concat(vals).includes(v) ? "checked" : ""}><span>${t}</span></label>`).join("")}</div>`;
 
@@ -404,7 +404,7 @@ function lifestyleFields(u) {
     <div class="field"><span class="label">Foods you don't eat or dislike</span>${chips("dislikes", DISLIKES, u.dislikes)}</div>
     <div class="field"><label for="dislikeOther">Anything else? <span class="hint">(comma separated, e.g. mushroom, brinjal)</span></label><input id="dislikeOther" name="dislikeOther" type="text" maxlength="80" value="${esc(u.dislikeOther || "")}"></div>
     <div class="field"><span class="label">Food budget</span>${tiles("budget", BUDGETS, u.budget || "medium")}</div>
-    <div class="field"><span class="label">Where do you usually eat?</span>${tiles("eatingPlace", PLACES, u.eatingPlace || "home", "two")}</div>
+    <div class="field"><span class="label">Where do you usually eat? <span class="hint">(select all that apply)</span></span>${tiles("eatingPlaces", PLACES, u.eatingPlaces?.length ? u.eatingPlaces : [u.eatingPlace || "home"], "two", "checkbox")}</div>
     <h3 class="sec-title">☕ Tea & coffee</h3>
     <div class="row2">
       <div class="field"><label for="teaCups">Cups a day (with milk)</label><select id="teaCups" name="teaCups">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}" ${Number(u.teaCups || 0) === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
@@ -430,6 +430,7 @@ function lifestyleData(form) {
   const d = formData(form);
   d.nightShift = d.nightShift === "yes";
   d.dislikes = [].concat(d.dislikes || []);
+  if (form.querySelector("[name=eatingPlaces]")) d.eatingPlaces = [].concat(d.eatingPlaces || []);
   return d;
 }
 
@@ -661,7 +662,7 @@ function pageDashboard() {
     ${fd ? `<div class="chart-wrap"><h3>🙏 ${esc(fd.title)} menu</h3><p class="hint">Use this on your fasting days instead of the regular plan · about ${fd.total} kcal. ${esc(fd.note)}</p>
       ${fd.cautions.map((c) => `<div class="note">⚠️ ${esc(c)}</div>`).join("")}
       ${fd.meals.map((m) => `<div class="meal"><div class="when"><strong>${esc(m.label)}</strong><small>${esc(m.time)}</small></div><div class="what">${esc(m.name)}<small>${m.portion === 1 ? "1 serving" : `${m.portion}× serving`} · ${esc(m.recipe)}</small></div><div class="kcal">${m.k}<small>kcal</small></div></div>`).join("")}</div>` : ""}
-    <div class="grid2">${groceryCard(plan)}<div>${eo ? `<div class="chart-wrap"><h3>${me.eatingPlace === "eatout" ? "🍽️" : me.eatingPlace === "tiffin" ? "🍱" : "🏫"} ${esc(eo.title)}</h3><ul class="sec">${eo.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></div>` : ""}${remindersCard()}</div></div>
+    <div class="grid2">${groceryCard(plan)}<div>${[].concat(eo || []).map((g) => `<div class="chart-wrap"><h3>${g.icon || "🍽️"} ${esc(g.title)}</h3><ul class="sec">${g.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></div>`).join("")}${remindersCard()}</div></div>
     <h2 style="margin-top:28px">Coach's tips for you</h2>
     <div class="tips">${plan.tips.map((t) => `<div class="tip">${esc(t)}</div>`).join("")}</div>
     <p class="hint" style="margin-top:20px">Portions are relative to a normal home serving (1 roti ≈ 30 g atta, 1 bowl ≈ 150–200 g cooked). Tap 🔄 Swap on any meal for alternatives with similar calories.</p>

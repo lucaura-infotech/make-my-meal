@@ -16,7 +16,7 @@ check(r.body.user.weights?.length === 1, "registration starts a weight history")
 
 r = await call("PUT", "/profile", {
   targetWeight: 74, targetDate: in6mo, workoutTime: "evening", workoutType: "gym", wakeTime: "06:30", sleepTime: "23:00",
-  dislikes: ["paneer", "oats", "bogus"], dislikeOther: "mushroom, <script>", budget: "low", eatingPlace: "tiffin",
+  dislikes: ["paneer", "oats", "bogus"], dislikeOther: "mushroom, <script>", budget: "low", eatingPlaces: ["home", "tiffin", "eatout", "bogus"],
   teaCups: 3, teaSugar: 2, fasting: "ekadashi", conditions: ["acidity", "anaemia"], medicines: true,
   waterNow: 5, sleepHours: 6, smoking: "no", alcohol: "occasional", detailsCompleted: true,
 });
@@ -34,7 +34,8 @@ check(!meals.some((m) => /chole|egg curry|chicken curry|peanut chaat/i.test(m.na
 check(meals.every((m) => m.recipe && m.ingredients.length), "every meal has a recipe + ingredients");
 check(P.grocery.length >= 4 && P.grocery.every((c) => c.items.length), `grocery list: ${P.grocery.map((c) => c.category).join(", ")}`);
 check(P.fastingDay?.title === "Ekadashi vrat day" && P.fastingDay.meals.length === 4, "Ekadashi fasting-day menu");
-check(P.eatingOut?.title === "Packing your tiffin", "tiffin guide");
+check(JSON.stringify(u.eatingPlaces) === '["home","tiffin","eatout"]' && P.eatingOut.map((g) => g.place).join() === "tiffin,eatout", "several eating places saved; tiffin + eating-out guides shown (bogus dropped)");
+{ const r2 = await call("PUT", "/profile", { eatingPlaces: [] }); check(JSON.stringify(r2.body.user.eatingPlaces) === '["home"]' && r2.body.user.plan.eatingOut.length === 0, "nothing selected → home-cooked, no guide"); await call("PUT", "/profile", { eatingPlaces: ["tiffin"] }); }
 check(P.tips.some((t) => /Anaemia/.test(t)) && P.tips.some((t) => /Chai check/.test(t)) && P.tips.some((t) => /sleep about 6/.test(t)), "tips for anaemia, chai and short sleep");
 
 r = await call("PUT", "/profile", { targetDate: "1999-01-01", teaCups: 99, wakeTime: "25:99", fasting: "constructor" });
